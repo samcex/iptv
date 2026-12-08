@@ -1,6 +1,6 @@
-# Signalroom IPTV
+# SamPlay IPTV
 
-Signalroom is a native, bring-your-own-playlist Android application. The same APK installs on Android 7.0 and higher, including Android TV. Android TV opens a wide layout with D-pad focus and a TV launcher banner.
+SamPlay is a native, bring-your-own-playlist Android application. The same APK installs on Android 7.0 and higher, including Android TV. Android TV opens a wide layout with D-pad focus and a TV launcher banner.
 
 ## Use the player
 
@@ -10,16 +10,16 @@ Signalroom is a native, bring-your-own-playlist Android application. The same AP
 4. On TV, enter a Live TV channel number on a remote with number keys. Wait briefly for the channel to tune. Channel Up and Channel Down step through the current playback list when those keys are available. Highlight a channel and move right to **Start preview** for muted playback. Press OK on a channel to watch it full-screen. The guide shows programme listings when your Xtream provider supplies them.
 5. Use **Manage playlists** to switch, refresh, or remove playlists. The most recent successful import is cached locally, so the channel list can open while a provider is offline.
 
-Signalroom streams M3U and Xtream playlists into an on-device catalog and loads titles in pages. Catalog size depends on available device storage. Your provider and device determine which streams it can play. Playback uses AndroidX Media3 for HLS, DASH, and supported progressive media. The app supports ordinary HTTP and HTTPS providers. An HTTPS provider encrypts the connection. Playlist URLs, provider credentials, favorites, and category selections are stored in the app’s private storage on that device.
+SamPlay streams M3U and Xtream playlists into an on-device catalog and loads titles in pages. Catalog size depends on available device storage. Your provider and device determine which streams it can play. Playback uses AndroidX Media3 for HLS, DASH, and supported progressive media. The app supports ordinary HTTP and HTTPS providers. An HTTPS provider encrypts the connection. Playlist URLs, provider credentials, favorites, and category selections are stored in the app’s private storage on that device.
 
 ## Upload a playlist from the website
 
 1. On the TV, open **Add playlist → Upload from website**.
-2. Open [Signalroom Playlist Upload](https://signalroom-playlists.samcex95.chatgpt.site) or scan the QR code.
-3. Enter the MAC address and pairing code shown in Signalroom, then send an M3U link or Xtream Codes login.
+2. Open [the playlist upload page](https://signalroom-playlists.samcex95.chatgpt.site) or scan the QR code.
+3. Enter the MAC address and pairing code shown in SamPlay, then send an M3U link or Xtream Codes login.
 4. Confirm the import on the TV.
 
-Signalroom generates a MAC-style address for each installation. The pairing code accepts one playlist and expires after five minutes. The browser encrypts playlist details for the TV before sending them to the relay.
+SamPlay generates a MAC-style address for each installation. The pairing code accepts one playlist and expires after five minutes. The browser encrypts playlist details for the TV before sending them to the relay.
 
 ## Build
 

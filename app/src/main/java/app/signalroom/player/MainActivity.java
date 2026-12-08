@@ -206,7 +206,7 @@ public final class MainActivity extends Activity {
     }
 
     private TextView wordmark() {
-        TextView brand = ui.text("Signalroom", wide ? 23 : 22, ui.text, true);
+        TextView brand = ui.text(getString(R.string.app_name), wide ? 23 : 22, ui.text, true);
         brand.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.signal_mark, 0, 0, 0);
         brand.setCompoundDrawablePadding(ui.dp(7));
         brand.setSingleLine();

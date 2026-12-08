@@ -1,4 +1,5 @@
 <resources>
+    <string name="app_name">SamPlay</string>
     <string name="lock_category">Lock category “%1$s”</string>
     <string name="unlock_category">Unlock category “%1$s”</string>
     <string name="pair_with_phone">Upload from website</string>
