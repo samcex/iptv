@@ -1,4 +1,17 @@
 <resources>
+    <string name="pair_with_phone">Upload from website</string>
+    <string name="pair_instructions">Scan the QR code or open the upload website. Enter the MAC address and pairing code shown below.</string>
+    <string name="pair_waiting">Waiting for a playlist. The code expires in 5 minutes.</string>
+    <string name="pair_code_description">Pairing code %1$s</string>
+    <string name="pair_qr_description">QR code for the playlist upload page</string>
+    <string name="pair_starting">Starting website upload…</string>
+    <string name="pair_mac">MAC address %1$s</string>
+    <string name="pair_reconnecting">Reconnecting to the upload site…</string>
+    <string name="pair_invalid">Could not read the playlist sent to this TV. Start a new upload.</string>
+    <string name="pair_ended">Pairing ended. Start pairing again for a new code.</string>
+    <string name="pair_confirm_title">Import playlist from phone?</string>
+    <string name="pair_confirm_host">The upload site sent a playlist from %1$s.</string>
+    <string name="pair_import">Import playlist</string>
     <string name="loading_row">Loading…</string>
     <string name="search_hint">Search channels or titles</string>
     <string name="search_matches">Matches</string>

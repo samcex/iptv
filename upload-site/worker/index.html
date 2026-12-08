@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Send an M3U or Xtream playlist to Signalroom on your Android TV.">
+<title>Send a playlist · Signalroom</title>
+<style>
+:root{color-scheme:dark;background:#101420;color:#f1effb;font:16px system-ui,sans-serif;--muted:#b9bfd7;--line:#3a4264;--accent:#c7bbff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at top left,#242349 0,transparent 32rem),#101420;min-height:100vh}
+main{max-width:72rem;padding:clamp(1.25rem,5vw,4.3rem);margin:auto}
+header{display:flex;align-items:center;gap:.65rem;margin-bottom:clamp(2rem,7vw,4.2rem);font-size:1.125rem;font-weight:720;color:var(--accent)}
+.mark{display:inline-grid;grid-template-columns:repeat(3,4px);align-items:end;gap:3px;height:20px}
+.mark i{border-radius:1px;background:var(--accent);height:9px}
+.mark i:nth-child(2){height:18px}.mark i:nth-child(3){height:13px}
+.layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.05fr);gap:clamp(2rem,6vw,5rem);align-items:start}
+h1{font-size:clamp(2.8rem,6vw,4.65rem);line-height:.98;letter-spacing:-.07em;margin:0 0 1.25rem;max-width:10ch}
+p{line-height:1.55;color:var(--muted);margin:.6rem 0 1.2rem}
+.steps{list-style:none;padding:0;margin:2rem 0 0;max-width:26rem;border-top:1px solid var(--line)}
+.steps li{display:flex;gap:.8rem;padding:.8rem 0;border-bottom:1px solid var(--line);align-items:baseline;line-height:1.45}
+.steps li::before{content:'•';color:var(--accent)}
+form{background:#171c2d;border:1px solid #383f60;border-radius:1.15rem;padding:clamp(1rem,3vw,1.75rem);display:grid;gap:1.05rem}
+h2{margin:0 0 .2rem;font-size:1.15rem}
+label,fieldset{display:grid;gap:.4rem}
+label{font-weight:620}
+fieldset{border:0;padding:0;margin:0;gap:1.05rem}
+.field-help{color:var(--muted);font-weight:400;font-size:.875rem;line-height:1.35}
+.devices{display:grid;grid-template-columns:1.15fr 1fr;gap:.75rem}
+input,select,button{font:inherit;border-radius:.6rem;padding:.63rem .75rem;min-height:2.9rem;width:100%}
+input,select{border:1px solid #49537b;background:#101524;color:inherit}
+select{appearance:none;padding-right:2.2rem;background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);background-position:calc(100% - 1.1rem) 55%,calc(100% - .8rem) 55%;background-size:.3rem .3rem;background-repeat:no-repeat}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{background:var(--accent);color:#19122d;border:0;font-weight:760;cursor:pointer;margin-top:.2rem}
+button:disabled{opacity:.65;cursor:wait}
+.notice{padding:.75rem;margin:0;background:#292745;border-radius:.65rem}
+.notice.error{background:#402739;color:#ffd7e7}
+[hidden]{display:none!important}
+@media(max-width:780px){.layout{grid-template-columns:1fr}.steps{margin-top:1.2rem}header{margin-bottom:1.7rem}h1{max-width:none}}
+@media(max-width:390px){.devices{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Signalroom</header>
+<div class="layout">
+<section>
+  <h1>Send a playlist to your TV</h1>
+  <p>Transfer an M3U link or Xtream Codes login from your phone or computer.</p>
+  <ul class="steps">
+    <li>On the TV, open <strong>Add playlist → Upload from website.</strong></li>
+    <li>Enter the MAC address and pairing code shown on the TV.</li>
+    <li>Send your playlist and confirm the import on the TV.</li>
+  </ul>
+</section>
+<form id="upload" autocomplete="off">
+  <h2>Playlist details</h2>
+  <div class="devices">
+    <label>TV MAC address<input id="mac" name="mac" type="text" placeholder="02:AB:CD:12:34:56" autocapitalize="characters" spellcheck="false" required maxlength="17"></label>
+    <label>Pairing code<input id="code" name="code" type="text" placeholder="8 characters" autocapitalize="characters" spellcheck="false" required maxlength="9"></label>
+  </div>
+  <label>Playlist type
+    <select id="type"><option value="m3u">M3U link</option><option value="xtream">Xtream Codes</option></select>
+  </label>
+  <label>Playlist name <span class="field-help">Optional</span><input id="name" type="text" maxlength="150"></label>
+  <label><span id="address-label">M3U playlist URL</span>
+    <input id="address" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="12000" required>
+  </label>
+  <fieldset id="credentials" hidden disabled>
+    <label>Username<input id="username" type="text" autocapitalize="none" spellcheck="false" maxlength="1000" required></label>
+    <label>Password<input id="password" type="password" maxlength="1000" required></label>
+  </fieldset>
+  <p class="notice" id="notice" role="status" hidden></p>
+  <button type="submit" id="send">Send to TV</button>
+</form>
+</div>
+</main>
+<script>
+const byId = (id) => document.getElementById(id);
+const form = byId('upload');
+const macFromQr = new URLSearchParams(location.search).get('mac');
+if (/^02(?::[0-9A-F]{2}){5}$/i.test(macFromQr || '')) {
+  byId('mac').value = macFromQr;
+  history.replaceState(null, '', location.pathname);
+}
+function setFields() {
+  const xtream = byId('type').value === 'xtream';
+  byId('credentials').hidden = !xtream;
+  byId('credentials').disabled = !xtream;
+  byId('address-label').textContent = xtream ? 'Server URL' : 'M3U playlist URL';
+}
+byId('type').addEventListener('change', setFields);
+setFields();
+
+async function post(path, body) {
+  const response = await fetch(path, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+
+function encodeBase64(bytes) {
+  let text = '';
+  for (const byte of new Uint8Array(bytes)) text += String.fromCharCode(byte);
+  return btoa(text);
+}
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = byId('send');
+  const notice = byId('notice');
+  button.disabled = true;
+  notice.hidden = false;
+  notice.classList.remove('error');
+  notice.textContent = 'Connecting to your TV…';
+  try {
+    const mac = byId('mac').value.trim();
+    const code = byId('code').value.trim();
+    const type = byId('type').value;
+    const details = {
+      type, name: byId('name').value, address: byId('address').value.trim(),
+      username: type === 'xtream' ? byId('username').value : '',
+      password: type === 'xtream' ? byId('password').value : ''
+    };
+    const {id, publicKey} = await post('/api/lookup', {mac, code});
+    const tv = await crypto.subtle.importKey('spki', Uint8Array.from(atob(publicKey), c => c.charCodeAt(0)),
+      {name:'RSA-OAEP', hash:'SHA-256'}, false, ['wrapKey']);
+    const key = await crypto.subtle.generateKey({name:'AES-GCM', length:256}, true, ['encrypt']);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const wrapped = await crypto.subtle.wrapKey('raw', key, tv, {name:'RSA-OAEP'});
+    const data = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(JSON.stringify(details)));
+    await post('/api/send', {id, mac, code, key:encodeBase64(wrapped), iv:encodeBase64(iv), data:encodeBase64(data)});
+    form.reset();
+    setFields();
+    notice.textContent = 'Playlist sent. Confirm the import on your TV.';
+  } catch (error) {
+    notice.classList.add('error');
+    notice.textContent = error.message || 'Could not send the playlist. Try again.';
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

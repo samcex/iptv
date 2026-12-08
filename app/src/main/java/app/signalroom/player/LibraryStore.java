@@ -20,6 +20,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import javax.crypto.SecretKeyFactory;
@@ -67,6 +68,18 @@ final class LibraryStore {
             array.put(row);
         }
         return prefs.edit().putString("sources", array.toString()).putString("selected", selected).commit();
+    }
+
+    synchronized String uploadAddress() {
+        String address = prefs.getString("uploadAddress", null);
+        if (address != null) return address;
+        byte[] bytes = new byte[5];
+        new SecureRandom().nextBytes(bytes);
+        StringBuilder result = new StringBuilder("02");
+        for (byte value : bytes) result.append(String.format(Locale.ROOT, ":%02X", value & 0xff));
+        address = result.toString();
+        prefs.edit().putString("uploadAddress", address).apply();
+        return address;
     }
 
     String selected() { return prefs.getString("selected", ""); }

@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.app.UiModeManager;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -27,12 +29,18 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.WriterException;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -72,6 +80,12 @@ public final class MainActivity extends Activity {
     private final Runnable updateSearch = this::refreshSearchResults;
     private Ui ui;
     private LibraryStore store;
+    private final PairingRelay pairingRelay = new PairingRelay(BuildConfig.PAIRING_SITE);
+    private final Runnable pairingPoll = this::pollPairing;
+    private PairingRelay.Session pairingSession;
+    private AlertDialog pairingDialog, pairingConfirmation;
+    private TextView pairingStatus;
+    private int pairingGeneration;
     private Playback playback;
     private List<PlaylistClient.Source> sources = new ArrayList<>();
     private PlaylistClient.Source active;
@@ -777,8 +791,10 @@ public final class MainActivity extends Activity {
 
     private void chooseSourceType() {
         new AlertDialog.Builder(this).setTitle("Add playlist")
-                .setItems(new String[]{"M3U link", "Xtream Codes", "M3U file"}, (dialog, which) -> {
-                    if (which == 2) {
+                .setItems(new String[]{"M3U link", "Xtream Codes", "M3U file", getString(R.string.pair_with_phone)}, (dialog, which) -> {
+                    if (which == 3) {
+                        pairWithPhone();
+                    } else if (which == 2) {
                         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -789,6 +805,126 @@ public final class MainActivity extends Activity {
                         }
                     } else sourceForm(which == 1);
                 }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void pairWithPhone() {
+        String mac = store.uploadAddress();
+        int generation = ++pairingGeneration;
+        runTask(getString(R.string.pair_starting), () -> pairingRelay.start(mac), session -> {
+            if (generation != pairingGeneration) {
+                work.execute(() -> pairingRelay.cancel(session));
+                return;
+            }
+            showPairing(mac, session);
+        });
+    }
+
+    private void showPairing(String mac, PairingRelay.Session session) {
+        String url = Uri.parse(BuildConfig.PAIRING_SITE).buildUpon().appendQueryParameter("mac", mac).build().toString();
+        LinearLayout panel = ui.column();
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView instructions = ui.text(getString(R.string.pair_instructions), 16, Ui.TEXT, false);
+        instructions.setGravity(Gravity.CENTER);
+        panel.addView(instructions, ui.size(-1, -2));
+        ui.gap(panel, 10);
+        addPairingQr(panel, url);
+        TextView site = ui.text(BuildConfig.PAIRING_SITE, 15, Ui.TEXT, true);
+        site.setGravity(Gravity.CENTER);
+        panel.addView(site, ui.size(-1, -2));
+        ui.gap(panel, 12);
+        TextView address = ui.text(getString(R.string.pair_mac, mac), 19, Ui.TEXT, true);
+        address.setGravity(Gravity.CENTER);
+        panel.addView(address, ui.size(-1, -2));
+        ui.gap(panel, 4);
+        TextView code = ui.text(getString(R.string.pair_code_description, session.code()), 20, Ui.ACCENT, true);
+        code.setGravity(Gravity.CENTER);
+        panel.addView(code, ui.size(-1, -2));
+        ui.gap(panel, 10);
+        pairingStatus = ui.text(getString(R.string.pair_waiting), 14, Ui.MUTED, false);
+        pairingStatus.setGravity(Gravity.CENTER);
+        panel.addView(pairingStatus, ui.size(-1, -2));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(wrap(panel));
+        pairingSession = session;
+        pairingDialog = new AlertDialog.Builder(this).setTitle(R.string.pair_with_phone)
+                .setView(scroll).setNegativeButton(android.R.string.cancel, null).create();
+        pairingDialog.setOnDismissListener(dialog -> {
+            handler.removeCallbacks(pairingPoll);
+            if (pairingSession == session) {
+                pairingSession = null;
+                if (!dead) work.execute(() -> pairingRelay.cancel(session));
+            }
+            pairingDialog = null;
+            pairingStatus = null;
+        });
+        pairingDialog.show();
+        handler.post(pairingPoll);
+    }
+
+    private void pollPairing() {
+        PairingRelay.Session session = pairingSession;
+        if (session == null || dead) return;
+        work.execute(() -> {
+            try {
+                PlaylistClient.Source source = pairingRelay.poll(session);
+                runOnUiThread(() -> {
+                    if (pairingSession != session || dead) return;
+                    if (source == null) {
+                        pairingStatus.setText(R.string.pair_waiting);
+                        handler.postDelayed(pairingPoll, 2500);
+                        return;
+                    }
+                    pairingSession = null;
+                    pairingDialog.dismiss();
+                    confirmPairing(source);
+                    work.execute(() -> pairingRelay.cancel(session));
+                });
+            } catch (PairingRelay.Ended expired) {
+                runOnUiThread(() -> finishPairing(session, R.string.pair_ended));
+            } catch (IOException unavailable) {
+                runOnUiThread(() -> {
+                    if (pairingSession != session || dead) return;
+                    pairingStatus.setText(R.string.pair_reconnecting);
+                    handler.postDelayed(pairingPoll, 4000);
+                });
+            } catch (Exception invalid) {
+                runOnUiThread(() -> finishPairing(session, R.string.pair_invalid));
+            }
+        });
+    }
+
+    private void finishPairing(PairingRelay.Session session, int message) {
+        if (pairingSession != session || dead) return;
+        pairingDialog.dismiss();
+        toast(getString(message));
+    }
+
+    private void confirmPairing(PlaylistClient.Source source) {
+        String host = Uri.parse(source.address()).getHost();
+        pairingConfirmation = new AlertDialog.Builder(this).setTitle(R.string.pair_confirm_title)
+                .setMessage(getString(R.string.pair_confirm_host, host))
+                .setPositiveButton(R.string.pair_import, (dialog, which) -> importSource(source, true))
+                .setNegativeButton(android.R.string.cancel, null).create();
+        pairingConfirmation.setOnDismissListener(dialog -> pairingConfirmation = null);
+        pairingConfirmation.show();
+    }
+
+    private void addPairingQr(LinearLayout panel, String address) {
+        int size = ui.dp(160);
+        try {
+            BitMatrix matrix = new QRCodeWriter().encode(address, BarcodeFormat.QR_CODE, size, size);
+            int[] pixels = new int[size * size];
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) pixels[y * size + x] = matrix.get(x, y) ? Color.BLACK : Color.WHITE;
+            }
+            ImageView qr = new ImageView(this);
+            qr.setImageBitmap(Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888));
+            qr.setContentDescription(getString(R.string.pair_qr_description));
+            panel.addView(qr, ui.size(160, 160));
+            ui.gap(panel, 10);
+        } catch (WriterException unavailable) {
+            // The address can still be entered on the phone.
+        }
     }
 
     private void sourceForm(boolean xtream) {
@@ -1049,6 +1185,9 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         super.onStop();
+        pairingGeneration++;
+        if (pairingDialog != null) pairingDialog.dismiss();
+        if (pairingConfirmation != null) pairingConfirmation.dismiss();
         playback.suspend();
         handler.removeCallbacks(tuneDigits);
         digits.setLength(0);

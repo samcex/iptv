@@ -12,6 +12,15 @@ Signalroom is a native, bring-your-own-playlist Android application. The same AP
 
 Signalroom streams M3U and Xtream playlists into an on-device catalog and loads titles in pages. Catalog size depends on available device storage. Your provider and device determine which streams it can play. Playback uses AndroidX Media3 for HLS, DASH, and supported progressive media. The app supports ordinary HTTP and HTTPS providers. An HTTPS provider encrypts the connection. Playlist URLs, provider credentials, favorites, and category selections are stored in the app’s private storage on that device.
 
+## Upload a playlist from the website
+
+1. On the TV, open **Add playlist → Upload from website**.
+2. Open [Signalroom Playlist Upload](https://signalroom-playlists.samcex95.chatgpt.site) or scan the QR code.
+3. Enter the MAC address and pairing code shown in Signalroom, then send an M3U link or Xtream Codes login.
+4. Confirm the import on the TV.
+
+Signalroom generates a MAC-style address for each installation. The pairing code accepts one playlist and expires after five minutes. The browser encrypts playlist details for the TV before sending them to the relay.
+
 ## Build
 
 Use JDK 17 and install Android SDK Platform 35 and Android SDK Build Tools. Set `ANDROID_HOME` to your SDK directory or use Android Studio to open this project. On Linux or macOS:
