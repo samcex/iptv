@@ -220,6 +220,11 @@ public final class MainActivity extends Activity {
     }
 
     private void addEmptyLibrary(LinearLayout content) {
+        if (tv) {
+            TextView address = ui.text(getString(R.string.pair_mac, store.uploadAddress()), 20, Ui.ACCENT, true);
+            content.addView(address, ui.size(-1, -2));
+            ui.gap(content, 12);
+        }
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout inside = ui.column();
