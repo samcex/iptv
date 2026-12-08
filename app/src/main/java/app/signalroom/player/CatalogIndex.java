@@ -20,8 +20,8 @@ import java.util.Set;
 
 final class CatalogIndex {
     private static final String STAGING_PREFIX = "catalog-pending-";
-    // 90 rows with 11 values each stay below SQLite's older 999-parameter limit.
-    private static final int BATCH_SIZE = 90;
+    // 80 rows with 12 values each stay below SQLite's older 999-parameter limit.
+    private static final int BATCH_SIZE = 80;
     private static boolean stagingCleaned;
     private static final int OPEN_FLAGS = SQLiteDatabase.NO_LOCALIZED_COLLATORS;
     private static final String COLUMNS =
@@ -75,7 +75,7 @@ final class CatalogIndex {
                     db.execSQL("CREATE TABLE titles(sequence INTEGER PRIMARY KEY, entry_id TEXT NOT NULL,"
                             + "title TEXT NOT NULL, category TEXT NOT NULL, kind INTEGER NOT NULL, url TEXT NOT NULL,"
                             + "number INTEGER NOT NULL, user_agent TEXT NOT NULL, referer TEXT NOT NULL,"
-                            + "series_id TEXT NOT NULL, hls INTEGER NOT NULL, title_key TEXT NOT NULL)");
+                            + "series_id TEXT NOT NULL, hls INTEGER NOT NULL, title_key TEXT NOT NULL, artwork TEXT NOT NULL)");
                     try (BatchWriter writer = new BatchWriter(db)) {
                         Catalog.Entry manifest = source.writeTo(writer);
                         if (manifest != null) {
@@ -92,6 +92,7 @@ final class CatalogIndex {
                     db.execSQL("CREATE INDEX titles_category_name ON titles(kind,category,title_key)");
                     db.execSQL("CREATE INDEX titles_id ON titles(entry_id)");
                     db.execSQL("CREATE INDEX titles_number ON titles(number) WHERE kind=0");
+                    db.setVersion(1);
                     db.setTransactionSuccessful();
                 } finally {
                     db.endTransaction();
@@ -113,8 +114,8 @@ final class CatalogIndex {
 
     private static final class BatchWriter implements Catalog.EntrySink, AutoCloseable {
         private static final String INSERT = "INSERT INTO titles("
-                + "entry_id,title,category,kind,url,number,user_agent,referer,series_id,hls,title_key) VALUES ";
-        private static final String VALUES = "(?,?,?,?,?,?,?,?,?,?,?)";
+                + "entry_id,title,category,kind,url,number,user_agent,referer,series_id,hls,title_key,artwork) VALUES ";
+        private static final String VALUES = "(?,?,?,?,?,?,?,?,?,?,?,?)";
         private static final String BATCH_SQL = sql(BATCH_SIZE);
 
         private final SQLiteDatabase db;
@@ -166,6 +167,7 @@ final class CatalogIndex {
                 statement.bindString(++i, entry.seriesId());
                 statement.bindLong(++i, entry.hls() ? 1 : 0);
                 statement.bindString(++i, entry.title().toLowerCase(Locale.ROOT));
+                statement.bindString(++i, entry.artwork());
             }
             statement.execute();
             batch.clear();
@@ -245,16 +247,20 @@ final class CatalogIndex {
 
     private Row first(String where, String[] args, String order) {
         try (SQLiteDatabase db = open();
-             Cursor result = db.rawQuery("SELECT " + COLUMNS + " FROM titles WHERE " + where
+             Cursor result = db.rawQuery("SELECT " + columns(db) + " FROM titles WHERE " + where
                      + " ORDER BY " + order + " LIMIT 1", args)) {
             return result.moveToFirst() ? read(result) : null;
         }
     }
 
+    private static String columns(SQLiteDatabase db) {
+        return COLUMNS + (db.getVersion() >= 1 ? ",artwork" : ",''");
+    }
+
     private static Row read(Cursor row) {
         return new Row(row.getLong(0), new Catalog.Entry(row.getString(1), row.getString(2), row.getString(3),
                 KINDS[row.getInt(4)], row.getString(5), row.getInt(6), row.getString(7), row.getString(8),
-                row.getString(9), row.getInt(10) != 0));
+                row.getString(9), row.getInt(10) != 0, row.getString(11), 0));
     }
 
     private final class Selection implements Rows {
@@ -283,7 +289,7 @@ final class CatalogIndex {
         @Override public List<Row> page(int offset, int limit, CancellationSignal signal) {
             List<Row> rows = new ArrayList<>(limit);
             try (SQLiteDatabase db = open();
-                 Cursor result = db.rawQuery("SELECT " + COLUMNS + " FROM titles WHERE " + where
+                 Cursor result = db.rawQuery("SELECT " + columns(db) + " FROM titles WHERE " + where
                          + " ORDER BY " + order(true) + " LIMIT " + limit + " OFFSET " + offset, args, signal)) {
                 while (result.moveToNext()) rows.add(read(result));
             }

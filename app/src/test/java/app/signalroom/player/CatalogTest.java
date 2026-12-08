@@ -24,7 +24,7 @@ public class CatalogTest {
 
     @Test public void handlesRelativeUrlsQuotedGroupsAndHeaders() throws IOException {
         String playlist = "\ufeff#EXTM3U\r\n"
-                + "#EXTINF:-1 group-title=\"News, Local\" tvg-name=\"Fallback\",Metro, Live\r\n"
+                + "#EXTINF:-1 group-title=\"News, Local\" tvg-name=\"Fallback\" tvg-logo=\"art/metro.jpg\",Metro, Live\r\n"
                 + "#EXTVLCOPT:http-user-agent=Example Player\n"
                 + "#EXTVLCOPT:http-referrer=https://example.test/\n"
                 + "segments/stream.m3u8\r\n"
@@ -40,6 +40,8 @@ public class CatalogTest {
         assertEquals(Catalog.id("LIVE\nhttps://example.test/list/segments/stream.m3u8\nMetro, Live\nNews, Local"),
                 entries.get(0).id());
         assertEquals("Example Player", entries.get(0).userAgent());
+        assertEquals("https://example.test/list/art/metro.jpg", entries.get(0).artwork());
+        assertEquals("", entries.get(1).artwork());
         assertEquals("https://example.test/", entries.get(0).referer());
         assertEquals(Catalog.Kind.MOVIE, entries.get(1).kind());
         assertEquals(2, entries.get(2).number());

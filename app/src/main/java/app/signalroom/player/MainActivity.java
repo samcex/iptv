@@ -26,10 +26,13 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.AbsListView;
+import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.GridView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
@@ -50,8 +53,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 @androidx.media3.common.util.UnstableApi
@@ -71,6 +79,9 @@ public final class MainActivity extends Activity {
 
     private static final int PICK_FILE = 10;
     private static final int PAGE_SIZE = 96;
+    private final ArtworkLoader artwork = new ArtworkLoader();
+    private final ThreadPoolExecutor detailsWork = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>());
     private final ExecutorService work = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Set<String> unlocked = new HashSet<>();
@@ -87,6 +98,7 @@ public final class MainActivity extends Activity {
     private TextView pairingStatus;
     private int pairingGeneration;
     private Playback playback;
+    private ChannelPanel channelPanel;
     private List<PlaylistClient.Source> sources = new ArrayList<>();
     private PlaylistClient.Source active;
     private CatalogIndex library;
@@ -94,13 +106,15 @@ public final class MainActivity extends Activity {
     private CatalogIndex.Rows playbackQueue;
     private CatalogIndex.Row playing, previous, next;
     private Catalog.Entry show;
+    private PlaylistClient.Details seriesDetails = PlaylistClient.Details.EMPTY;
+    private Integer season;
     private Set<String> favorites = new HashSet<>();
     private Set<String> locked = new HashSet<>();
     private String group, query = "";
     private Tab tab = Tab.LIVE;
     private Catalog.Sort sort;
     private boolean tv, wide, dead;
-    private ListView list;
+    private AbsListView list;
     private TextView defaultAction, resultCount;
     private LinearLayout resultsPanel;
     private EditText searchInput;
@@ -130,6 +144,7 @@ public final class MainActivity extends Activity {
     }
 
     private void render() {
+        clearChannelPanel();
         int generation = ++renderGeneration;
         int position = returnPosition;
         returnPosition = -1;
@@ -263,9 +278,23 @@ public final class MainActivity extends Activity {
         }), ui.size(-2, -2));
         content.addView(heading, ui.size(-1, -2));
         ui.gap(content, 6);
-        if (wide && show == null) content.addView(ui.text(tab.description, 15, Ui.MUTED, false), ui.size(-1, -2));
+        if (wide && show == null && tab != Tab.LIVE) {
+            content.addView(ui.text(tab.description, 15, Ui.MUTED, false), ui.size(-1, -2));
+        }
         ui.gap(content, wide ? 15 : 7);
         if (show == null) content.addView(toolsRow(), ui.size(-1, -2));
+        else {
+            LinearLayout controls = ui.row();
+            controls.addView(ui.button(season == null ? "All seasons" : "Season " + season, false,
+                    this::chooseSeason), ui.size(-2, -2));
+            if (!seriesDetails.equals(PlaylistClient.Details.EMPTY)) {
+                TextView about = ui.button("Series details", false, this::showSeriesDetails);
+                LinearLayout.LayoutParams spacing = ui.size(-2, -2);
+                spacing.leftMargin = ui.dp(8);
+                controls.addView(about, spacing);
+            }
+            content.addView(controls, ui.size(-1, -2));
+        }
         ui.gap(content, 10);
         if (searchOpen && show == null) addSearchField(content);
         resultsPanel = ui.column();
@@ -291,7 +320,7 @@ public final class MainActivity extends Activity {
         hiddenGroups.removeAll(unlocked);
         CatalogIndex.Rows rows = show == null
                 ? library.rows(tabKind(), favorites, group, query, hiddenGroups, sort)
-                : new EpisodeRows(episodes);
+                : new EpisodeRows(seasonEpisodes());
         boolean showMatchesFirst = searchOpen && !query.isEmpty() && position <= 0;
         if (content.getChildCount() == 0) {
             content.addView(ui.text("Loading titles…", 16, Ui.MUTED, false), ui.size(-1, -2));
@@ -326,6 +355,7 @@ public final class MainActivity extends Activity {
             } catch (RuntimeException error) {
                 runOnUiThread(() -> {
                     if (dead || generation != renderGeneration || playback.isOpen()) return;
+                    clearChannelPanel();
                     content.removeAllViews();
                     list = null;
                     content.addView(ui.text(safeError(error), 16, Ui.MUTED, false), ui.size(-1, -2));
@@ -338,6 +368,7 @@ public final class MainActivity extends Activity {
                              int selected, int pageOffset, List<CatalogIndex.Row> first, boolean counting) {
         runOnUiThread(() -> {
             if (dead || generation != renderGeneration || playback.isOpen()) return;
+            clearChannelPanel();
             content.removeAllViews();
             list = null;
             showRows(content, rows, count, selected, pageOffset, first, counting);
@@ -370,32 +401,109 @@ public final class MainActivity extends Activity {
             content.addView(empty, ui.size(-1, -2));
             return;
         }
-        list = new ListView(this);
+        boolean posters = show == null && (tab == Tab.MOVIES || tab == Tab.SERIES);
+        if (posters) {
+            GridView grid = new GridView(this);
+            grid.setNumColumns(GridView.AUTO_FIT);
+            grid.setColumnWidth(ui.dp(wide ? 146 : 120));
+            grid.setHorizontalSpacing(ui.dp(8));
+            grid.setVerticalSpacing(ui.dp(8));
+            grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
+            list = grid;
+        } else {
+            ListView rowsView = new ListView(this);
+            rowsView.setDivider(null);
+            rowsView.setDividerHeight(ui.dp(5));
+            list = rowsView;
+        }
         list.setId(resultListId);
-        list.setDivider(null);
-        list.setDividerHeight(ui.dp(5));
         if (tv) list.setFocusableInTouchMode(true);
-        list.setSelector(ui.shape(0xff363050, 12, Ui.ACCENT));
-        list.setDrawSelectorOnTop(false);
+        list.setSelector(ui.shape(posters ? 0x29C4B8FF : 0xff363050, 12, Ui.ACCENT));
+        list.setDrawSelectorOnTop(posters);
         list.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         list.setClipToPadding(false);
         list.setPadding(0, 0, 0, ui.dp(6));
-        EntriesAdapter adapter = new EntriesAdapter(rows, count, pageOffset, first);
-        list.setAdapter(adapter);
+        EntriesAdapter adapter = new EntriesAdapter(rows, count, pageOffset, first, posters);
+        if (list instanceof GridView) ((GridView) list).setAdapter(adapter);
+        else ((ListView) list).setAdapter(adapter);
         list.setOnItemClickListener((parent, row, position, id) -> {
             CatalogIndex.Row item = adapter.getItem(position);
             if (item == null) return;
             returnPosition = position;
-            open(item, rows);
+            if (item.entry().kind() == Catalog.Kind.MOVIE) {
+                withUnlocked(item.entry().group(), () -> showMovieDetails(item, rows));
+            } else {
+                open(item, rows);
+            }
         });
         list.setOnItemLongClickListener((parent, row, position, id) -> {
             optionsAt(position);
             return true;
         });
-        content.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (tv && tab == Tab.LIVE && show == null) {
+            LinearLayout split = ui.row();
+            split.addView(list, new LinearLayout.LayoutParams(0, -1, 3));
+            channelPanel = new ChannelPanel(this, ui, detailsWork);
+            channelPanel.linkTo(list);
+            LinearLayout.LayoutParams panelLayout = new LinearLayout.LayoutParams(0, -1, 2);
+            panelLayout.leftMargin = ui.dp(14);
+            split.addView(channelPanel.view(), panelLayout);
+            content.addView(split, new LinearLayout.LayoutParams(-1, 0, 1));
+            list.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                @Override public void onItemSelected(AdapterView<?> parent, View row, int position, long id) {
+                    if (parent == list) updateChannelPanel(adapter.getItem(position));
+                }
+
+                @Override public void onNothingSelected(AdapterView<?> parent) {
+                    if (parent == list) updateChannelPanel(null);
+                }
+            });
+            if (selected >= 0) updateChannelPanel(adapter.getItem(selected));
+        } else {
+            content.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        }
         if (focusSearchResults || tv && (searchInput == null || !searchInput.hasFocus())) list.requestFocus();
         focusSearchResults = false;
         list.setSelection(selected);
+    }
+
+    private void updateChannelPanel(CatalogIndex.Row item) {
+        if (channelPanel == null || active == null) return;
+        Catalog.Entry entry = item == null ? null : item.entry();
+        channelPanel.select(active, entry == null || isLocked(entry.group()) ? null : entry);
+        detailsWork.purge();
+    }
+
+    private void clearChannelPanel() {
+        if (channelPanel != null) channelPanel.stop();
+        channelPanel = null;
+        detailsWork.purge();
+    }
+
+    private List<Catalog.Entry> seasonEpisodes() {
+        if (season == null) return episodes;
+        List<Catalog.Entry> filtered = new ArrayList<>();
+        for (Catalog.Entry episode : episodes) {
+            if (episode.season() == season) filtered.add(episode);
+        }
+        return filtered;
+    }
+
+    private void chooseSeason() {
+        Set<Integer> numbers = new TreeSet<>();
+        for (Catalog.Entry entry : episodes) numbers.add(entry.season());
+        List<Integer> choices = new ArrayList<>();
+        choices.add(null);
+        choices.addAll(numbers);
+        String[] labels = new String[choices.size()];
+        labels[0] = "All seasons";
+        for (int i = 1; i < labels.length; i++) labels[i] = "Season " + choices.get(i);
+        new AlertDialog.Builder(this).setTitle("Choose a season")
+                .setSingleChoiceItems(labels, choices.indexOf(season), (dialog, index) -> {
+                    season = choices.get(index);
+                    dialog.dismiss();
+                    render();
+                }).setNegativeButton("Cancel", null).show();
     }
 
     private LinearLayout toolsRow() {
@@ -450,10 +558,12 @@ public final class MainActivity extends Activity {
     private final class EntriesAdapter extends BaseAdapter {
         private final CatalogIndex.Rows rows;
         private int count;
+        private final boolean posters;
         private final LruCache<Integer, List<CatalogIndex.Row>> pages = new LruCache<>(5);
         private final Set<Integer> pending = new HashSet<>();
 
-        EntriesAdapter(CatalogIndex.Rows rows, int count, int pageOffset, List<CatalogIndex.Row> first) {
+        EntriesAdapter(CatalogIndex.Rows rows, int count, int pageOffset, List<CatalogIndex.Row> first, boolean posters) {
+            this.posters = posters;
             this.rows = rows;
             this.count = count;
             pages.put(pageOffset, first);
@@ -493,10 +603,59 @@ public final class MainActivity extends Activity {
         @Override public long getItemId(int position) { return position; }
 
         @Override public View getView(int position, View previous, ViewGroup parent) {
-            EntryRow row = previous instanceof EntryRow ? (EntryRow) previous : new EntryRow();
             CatalogIndex.Row item = getItem(position);
-            row.bind(item == null ? null : item.entry());
+            Catalog.Entry entry = item == null ? null : item.entry();
+            if (posters) {
+                PosterCard card = previous instanceof PosterCard ? (PosterCard) previous : new PosterCard();
+                card.bind(entry);
+                return card;
+            }
+            EntryRow row = previous instanceof EntryRow ? (EntryRow) previous : new EntryRow();
+            row.bind(entry);
             return row;
+        }
+    }
+
+    private final class PosterCard extends LinearLayout {
+        private final ImageView image;
+        private final TextView placeholder, title, category;
+
+        PosterCard() {
+            super(MainActivity.this);
+            setOrientation(VERTICAL);
+            ui.pad(this, 7, 7);
+            setBackground(ui.shape(0xff22263b, 12, Ui.LINE));
+            FrameLayout cover = new FrameLayout(MainActivity.this);
+            cover.setBackground(ui.shape(0xff302B46, 9, 0xff463C63));
+            cover.setClipToOutline(true);
+            placeholder = ui.text("", 30, Ui.ACCENT, true);
+            placeholder.setGravity(Gravity.CENTER);
+            cover.addView(placeholder, new FrameLayout.LayoutParams(-1, -1));
+            image = new ImageView(MainActivity.this);
+            image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            cover.addView(image, new FrameLayout.LayoutParams(-1, -1));
+            addView(cover, ui.size(-1, wide ? 156 : 140));
+            ui.gap(this, 5);
+            title = ui.text("", 14, Ui.TEXT, true);
+            title.setLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            addView(title, ui.size(-1, -2));
+            category = ui.text("", 11, Ui.MUTED, false);
+            category.setSingleLine(true);
+            category.setEllipsize(TextUtils.TruncateAt.END);
+            addView(category, ui.size(-1, -2));
+        }
+
+        void bind(Catalog.Entry entry) {
+            boolean hidden = entry != null && isLocked(entry.group());
+            String name = entry == null ? getString(R.string.loading_row)
+                    : hidden ? "Locked title" : Catalog.displayLabel(entry.title());
+            placeholder.setText(entry == null || hidden ? "—"
+                    : name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT));
+            title.setText(name);
+            category.setText(entry == null ? "" : Catalog.displayLabel(entry.group()));
+            artwork.bind(image, entry == null || hidden ? "" : entry.artwork());
         }
     }
 
@@ -1065,6 +1224,8 @@ public final class MainActivity extends Activity {
         searchOpen = false;
         focusSearchResults = false;
         show = null;
+        season = null;
+        seriesDetails = PlaylistClient.Details.EMPTY;
         episodes = new ArrayList<>();
         returnPosition = -1;
     }
@@ -1074,9 +1235,10 @@ public final class MainActivity extends Activity {
         Runnable action = () -> {
             if (entry.kind() == Catalog.Kind.SERIES && !entry.seriesId().isEmpty()) {
                 PlaylistClient.Source source = active;
-                runTask("Loading episodes…", () -> PlaylistClient.episodes(source, entry), result -> {
+                runTask("Loading episodes…", () -> PlaylistClient.series(source, entry), result -> {
                     resetFilter();
-                    episodes = result;
+                    episodes = result.episodes();
+                    seriesDetails = result.details();
                     show = entry;
                     render();
                 });
@@ -1088,7 +1250,83 @@ public final class MainActivity extends Activity {
         else action.run();
     }
 
+    private void showMovieDetails(CatalogIndex.Row item, CatalogIndex.Rows queue) {
+        Catalog.Entry entry = item.entry();
+        PlaylistClient.Source provider = active;
+        LinearLayout body = detailBody(entry);
+        LinearLayout details = ui.column();
+        body.addView(details, ui.size(-1, -2));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(Catalog.displayLabel(entry.title()))
+                .setView(detailScroll(body)).setPositiveButton("Play", (ignored, which) -> open(item, queue))
+                .setNegativeButton("Back", null).create();
+        if (provider.xtream()) {
+            details.addView(ui.text("Loading details…", 14, Ui.MUTED, false));
+            Future<?> request = detailsWork.submit(() -> {
+                PlaylistClient.Details result;
+                try {
+                    result = PlaylistClient.movieDetails(provider, entry);
+                } catch (Exception unavailable) {
+                    result = PlaylistClient.Details.EMPTY;
+                }
+                PlaylistClient.Details finished = result;
+                runOnUiThread(() -> {
+                    if (!dead && dialog.isShowing()) addDetails(details, finished);
+                });
+            });
+            dialog.setOnDismissListener(ignored -> {
+                request.cancel(true);
+                detailsWork.purge();
+            });
+        }
+        dialog.show();
+    }
+
+    private void showSeriesDetails() {
+        LinearLayout body = detailBody(show);
+        LinearLayout details = ui.column();
+        body.addView(details, ui.size(-1, -2));
+        addDetails(details, seriesDetails);
+        new AlertDialog.Builder(this).setTitle(Catalog.displayLabel(show.title()))
+                .setView(detailScroll(body)).setPositiveButton("Close", null).show();
+    }
+
+    private LinearLayout detailBody(Catalog.Entry entry) {
+        LinearLayout body = ui.column();
+        ui.pad(body, 22, 12);
+        if (!entry.artwork().isEmpty()) {
+            ImageView image = new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            body.addView(image, ui.size(-1, 148));
+            artwork.bind(image, entry.artwork());
+        }
+        body.addView(ui.text(Catalog.displayLabel(entry.group()), 14, Ui.MUTED, false), ui.size(-1, -2));
+        ui.gap(body, 8);
+        return body;
+    }
+
+    private ScrollView detailScroll(LinearLayout body) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(body);
+        return scroll;
+    }
+
+    private void addDetails(LinearLayout container, PlaylistClient.Details details) {
+        container.removeAllViews();
+        if (details.equals(PlaylistClient.Details.EMPTY)) {
+            container.addView(ui.text("No additional details from this provider.", 14, Ui.MUTED, false));
+            return;
+        }
+        for (String field : new String[]{details.genre(), details.year(), details.rating(),
+                details.description(), details.cast()}) {
+            if (field.isEmpty()) continue;
+            TextView line = ui.text(field, 15, Ui.TEXT, false);
+            ui.pad(line, 0, 4);
+            container.addView(line, ui.size(-1, -2));
+        }
+    }
+
     private void preparePlayback(CatalogIndex.Row item, CatalogIndex.Rows queue) {
+        clearChannelPanel();
         hideKeyboard();
         cancelRows();
         playing = item;
@@ -1187,6 +1425,10 @@ public final class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         if (playback != null) playback.resume();
+        if (channelPanel != null && list != null && list.getAdapter() instanceof EntriesAdapter) {
+            int position = Math.max(list.getFirstVisiblePosition(), list.getSelectedItemPosition());
+            updateChannelPanel(((EntriesAdapter) list.getAdapter()).getItem(position));
+        }
     }
 
     @Override protected void onStop() {
@@ -1195,6 +1437,7 @@ public final class MainActivity extends Activity {
         if (pairingDialog != null) pairingDialog.dismiss();
         if (pairingConfirmation != null) pairingConfirmation.dismiss();
         playback.suspend();
+        if (channelPanel != null) channelPanel.stop();
         handler.removeCallbacks(tuneDigits);
         digits.setLength(0);
         if (!unlocked.isEmpty()) {
@@ -1212,6 +1455,9 @@ public final class MainActivity extends Activity {
         dead = true;
         cancelRows();
         handler.removeCallbacksAndMessages(null);
+        clearChannelPanel();
+        artwork.close();
+        detailsWork.shutdownNow();
         work.shutdownNow();
         playback.close();
         super.onDestroy();

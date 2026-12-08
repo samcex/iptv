@@ -181,9 +181,16 @@ final class Playback {
             });
             view.setPlayer(player);
         }
-        String url = usingTransportStream ? PlaylistClient.liveTransportStream(entry.url()) : entry.url();
+        player.setMediaSource(mediaSource(entry, xtreamLive, usingTransportStream), position);
+        player.setPlayWhenReady(wantPlay);
+        player.prepare();
+    }
+
+    static androidx.media3.exoplayer.source.MediaSource mediaSource(
+            Catalog.Entry entry, boolean xtreamLive, boolean transportStream) {
+        String url = transportStream ? PlaylistClient.liveTransportStream(entry.url()) : entry.url();
         MediaItem.Builder item = new MediaItem.Builder().setUri(url);
-        if (entry.hls() || xtreamLive && !usingTransportStream) item.setMimeType(MimeTypes.APPLICATION_M3U8);
+        if (entry.hls() || xtreamLive && !transportStream) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setUserAgent(Catalog.first(entry.userAgent(), "Signalroom/0.1"))
                 .setConnectTimeoutMs(10000)
@@ -191,9 +198,7 @@ final class Playback {
         Map<String, String> headers = new HashMap<>();
         if (!entry.referer().isEmpty()) headers.put("Referer", entry.referer());
         http.setDefaultRequestProperties(headers);
-        player.setMediaSource(new DefaultMediaSourceFactory(http).createMediaSource(item.build()), position);
-        player.setPlayWhenReady(wantPlay);
-        player.prepare();
+        return new DefaultMediaSourceFactory(http).createMediaSource(item.build());
     }
 
     void suspend() {

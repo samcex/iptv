@@ -29,7 +29,12 @@ final class Catalog {
     enum Sort { PLAYLIST, ASCENDING, DESCENDING }
 
     record Entry(String id, String title, String group, Kind kind, String url, int number,
-                 String userAgent, String referer, String seriesId, boolean hls) {}
+                 String userAgent, String referer, String seriesId, boolean hls, String artwork, int season) {
+        Entry(String id, String title, String group, Kind kind, String url, int number,
+              String userAgent, String referer, String seriesId, boolean hls) {
+            this(id, title, group, kind, url, number, userAgent, referer, seriesId, hls, "", 0);
+        }
+    }
 
     interface EntrySink {
         void add(Entry entry) throws IOException;
@@ -46,7 +51,7 @@ final class Catalog {
         } catch (NoSuchAlgorithmException unavailable) {
             throw new IllegalStateException(unavailable);
         }
-        String title = "", taggedName = "", taggedGroup = "", extendedGroup = "", agent = "", referer = "";
+        String title = "", taggedName = "", taggedGroup = "", extendedGroup = "", agent = "", referer = "", artwork = "";
         int liveNumber = 0;
         long count = 0;
         for (String line; (line = lines.readLine()) != null;) {
@@ -59,7 +64,7 @@ final class Catalog {
             }
             if (line.regionMatches(true, 0, "#EXTINF:", 0, 8)) {
                 taggedName = taggedGroup = extendedGroup = "";
-                agent = "";
+                agent = artwork = "";
                 referer = "";
                 int delimiter = titleDelimiter(line);
                 title = delimiter < 0 ? "" : line.substring(delimiter + 1).trim();
@@ -67,11 +72,13 @@ final class Catalog {
                 while (attributes.find()) {
                     String key = attributes.group(1);
                     boolean isGroup = "group-title".equalsIgnoreCase(key);
-                    if (!isGroup && !"tvg-name".equalsIgnoreCase(key)) continue;
+                    boolean isLogo = "tvg-logo".equalsIgnoreCase(key);
+                    if (!isGroup && !isLogo && !"tvg-name".equalsIgnoreCase(key)) continue;
                     for (int slot = 2; slot <= 4; slot++) {
                         String value = attributes.group(slot);
                         if (value == null) continue;
                         if (isGroup) taggedGroup = value.trim();
+                        else if (isLogo) artwork = value.trim();
                         else taggedName = value.trim();
                         break;
                     }
@@ -95,13 +102,19 @@ final class Catalog {
                     String url = stream.toString();
                     String entryKey = kind + "\n" + url + "\n" + name + "\n" + group;
                     entries.add(new Entry(entryId(entryDigest, entryKey), name,
-                            group, kind, url, number, agent, referer, "", false));
+                            group, kind, url, number, agent, referer, "", false, imageUrl(base, artwork), 0));
                 }
-                title = taggedGroup = taggedName = extendedGroup = agent = referer = "";
+                title = taggedGroup = taggedName = extendedGroup = agent = referer = artwork = "";
             }
         }
         if (count == 0) throw new IOException("This playlist has no playable HTTP or HTTPS entries.");
         return null;
+    }
+
+    static String imageUrl(URI base, String address) {
+        if (address.isEmpty()) return "";
+        URI image = resolve(base, address);
+        return image == null || image.getRawUserInfo() != null ? "" : image.toString();
     }
 
     static URI resolve(URI base, String address) {

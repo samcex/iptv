@@ -25,7 +25,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 final class PlaylistClient {
-    private static final int MAX_SERIES_INFO_BYTES = 32 * 1024 * 1024;
+    private static final int MAX_DETAILS_BYTES = 32 * 1024 * 1024;
     private static final Pattern STREAM_ID = Pattern.compile("[0-9]+");
 
     record Source(String id, String name, String address, String username, String password, boolean xtream) {
@@ -111,13 +111,14 @@ final class PlaylistClient {
         try (JsonReader reader = jsonReader(connection)) {
             if (!beginCatalogArray(reader) || !reader.hasNext()) return false;
             readCategories(source, categoryAction, names);
+            URI base = URI.create(source.address() + "/");
             String idField = kind == Catalog.Kind.SERIES ? "series_id" : "stream_id";
             String mediaBase = mediaBase(source, kind == Catalog.Kind.LIVE ? "live" : "movie");
             Map<String, String> row = new HashMap<>();
             int number = 0;
             boolean found = false;
             while (reader.hasNext()) {
-                readFields(reader, row, idField, "name", "category_id", "container_extension");
+                readFields(reader, row, idField, "name", "category_id", "container_extension", "stream_icon", "cover");
                 String id = Catalog.first(row.get(idField));
                 if (!STREAM_ID.matcher(id).matches()) continue;
                 String url = "";
@@ -127,7 +128,8 @@ final class PlaylistClient {
                         Catalog.first(row.get("name"), "Untitled"),
                         Catalog.first(names.get(row.get("category_id")), "Uncategorized"), kind,
                         url, kind == Catalog.Kind.LIVE ? ++number : 0, "", "",
-                        kind == Catalog.Kind.SERIES ? id : "", false));
+                        kind == Catalog.Kind.SERIES ? id : "", false,
+                        Catalog.imageUrl(base, Catalog.first(row.get("cover"), row.get("stream_icon"))), 0));
                 found = true;
             }
             reader.endArray();
@@ -202,7 +204,67 @@ final class PlaylistClient {
         return url.endsWith(".m3u8") ? url.substring(0, url.length() - 5) + ".ts" : url;
     }
 
-    static List<Catalog.Entry> episodes(Source source, Catalog.Entry show) throws IOException, JSONException {
+    record Details(String description, String genre, String year, String rating, String cast) {
+        static final Details EMPTY = new Details("", "", "", "", "");
+    }
+
+    record Series(Details details, List<Catalog.Entry> episodes) {}
+
+    record Program(String time, String title) {}
+
+    static List<Program> guide(Source source, Catalog.Entry channel) throws IOException, JSONException {
+        String id = xtreamId(channel);
+        if (!source.xtream() || id.isEmpty()) return java.util.Collections.emptyList();
+        JSONObject result = new JSONObject(get(api(source, "get_short_epg&stream_id=" + id + "&limit=6")));
+        JSONArray listings = result.optJSONArray("epg_listings");
+        if (listings == null) return java.util.Collections.emptyList();
+        java.text.DateFormat timeFormat = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT);
+        List<Program> programs = new ArrayList<>();
+        for (int i = 0; i < listings.length() && programs.size() < 6; i++) {
+            JSONObject listing = listings.optJSONObject(i);
+            if (listing == null) continue;
+            String title = programTitle(listing.optString("title"));
+            if (title.trim().isEmpty()) continue;
+            long timestamp = listing.optLong("start_timestamp", 0);
+            String time = timestamp > 0 && timestamp < 253402300800L
+                    ? timeFormat.format(new java.util.Date(timestamp * 1000)) : listing.optString("start");
+            programs.add(new Program(time, title));
+        }
+        return programs;
+    }
+
+    private static String programTitle(String title) {
+        try {
+            byte[] bytes = android.util.Base64.decode(title, android.util.Base64.DEFAULT);
+            String decoded = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+            if (!decoded.trim().isEmpty() && decoded.codePoints().noneMatch(Character::isISOControl)) return decoded;
+        } catch (IllegalArgumentException | java.nio.charset.CharacterCodingException ignored) {
+            // Some providers return plain titles.
+        }
+        return title;
+    }
+
+    private static String xtreamId(Catalog.Entry entry) {
+        String kind = entry.kind().name();
+        if (!entry.id().startsWith(kind)) return "";
+        String id = entry.id().substring(kind.length());
+        return STREAM_ID.matcher(id).matches() ? id : "";
+    }
+
+    static Details movieDetails(Source source, Catalog.Entry movie) throws IOException, JSONException {
+        String id = xtreamId(movie);
+        if (!source.xtream() || id.isEmpty()) return Details.EMPTY;
+        return details(new JSONObject(get(api(source, "get_vod_info&vod_id=" + id))).optJSONObject("info"));
+    }
+
+    private static Details details(JSONObject info) {
+        if (info == null) return Details.EMPTY;
+        return new Details(Catalog.first(info.optString("plot"), info.optString("description")),
+                info.optString("genre"), Catalog.first(info.optString("releaseDate"), info.optString("releasedate"),
+                info.optString("year")), info.optString("rating"), Catalog.first(info.optString("cast"), info.optString("actors")));
+    }
+
+    static Series series(Source source, Catalog.Entry show) throws IOException, JSONException {
         String action = "get_series_info&series_id=" + show.seriesId();
         JSONObject data = new JSONObject(get(api(source, action)));
         JSONObject seasons = data.optJSONObject("episodes");
@@ -227,7 +289,7 @@ final class PlaylistClient {
             if (!grouped) addEpisodes(source, episodes, flat, 1);
         }
         if (episodes.isEmpty()) throw new IOException("The provider returned no episodes for this series.");
-        return episodes;
+        return new Series(details(data.optJSONObject("info")), episodes);
     }
 
     private static void addEpisodes(Source source, List<Catalog.Entry> entries, JSONArray items, int season) {
@@ -244,7 +306,7 @@ final class PlaylistClient {
                     Catalog.first(episode.optString("title"), "Episode " + number),
                     String.format(Locale.ROOT, "Season %d · Episode %d", seriesSeason, number),
                     Catalog.Kind.EPISODE, mediaBase + id + "." + extension(episode.optString("container_extension")),
-                    0, "", "", "", false));
+                    0, "", "", "", false, "", seriesSeason));
         }
     }
 
@@ -321,7 +383,7 @@ final class PlaylistClient {
 
         private void track(int count) throws IOException {
             received += count;
-            if (received > MAX_SERIES_INFO_BYTES) throw new IOException("The provider returned over 32 MB of details for this series.");
+            if (received > MAX_DETAILS_BYTES) throw new IOException("The provider returned over 32 MB of details.");
         }
     }
 }

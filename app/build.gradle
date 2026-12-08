@@ -15,8 +15,8 @@ android {
         applicationId 'app.signalroom.player'
         minSdk 24
         targetSdk 34
-        versionCode 7
-        versionName '0.1.6'
+        versionCode 8
+        versionName '0.1.7'
         buildConfigField "String", "PAIRING_SITE", groovy.json.JsonOutput.toJson(
                 providers.gradleProperty("signalroomPairingSite")
                         .getOrElse("https://signalroom-playlists.samcex95.chatgpt.site"))
