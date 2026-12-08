@@ -1,0 +1,9 @@
+<resources>
+    <string name="loading_row">Loading…</string>
+    <string name="search_hint">Search channels or titles</string>
+    <string name="search_matches">Matches</string>
+    <plurals name="catalog_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+</resources>

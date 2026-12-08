@@ -1,0 +1,1160 @@
+package app.signalroom.player;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.UiModeManager;
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.OperationCanceledException;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.text.TextUtils;
+import android.util.LruCache;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+@androidx.media3.common.util.UnstableApi
+public final class MainActivity extends Activity {
+    private enum Tab {
+        LIVE("Live TV", "Browse channels from your active playlist."),
+        MOVIES("Movies", "Browse on-demand movies."),
+        SERIES("Series", "Browse shows and episodes."),
+        FAVORITES("Favorites", "Keep your favorite channels and titles close.");
+
+        final String title, description;
+        Tab(String title, String description) {
+            this.title = title;
+            this.description = description;
+        }
+    }
+
+    private static final int PICK_FILE = 10;
+    private static final int PAGE_SIZE = 96;
+    private final ExecutorService work = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Set<String> unlocked = new HashSet<>();
+    private final StringBuilder digits = new StringBuilder();
+    private final Runnable tuneDigits = this::finishNumber;
+    private final int resultListId = View.generateViewId();
+    private final Runnable updateSearch = this::refreshSearchResults;
+    private Ui ui;
+    private LibraryStore store;
+    private Playback playback;
+    private List<PlaylistClient.Source> sources = new ArrayList<>();
+    private PlaylistClient.Source active;
+    private CatalogIndex library;
+    private List<Catalog.Entry> episodes = new ArrayList<>();
+    private CatalogIndex.Rows playbackQueue;
+    private CatalogIndex.Row playing, previous, next;
+    private Catalog.Entry show;
+    private Set<String> favorites = new HashSet<>();
+    private Set<String> locked = new HashSet<>();
+    private String group, query = "";
+    private Tab tab = Tab.LIVE;
+    private Catalog.Sort sort;
+    private boolean tv, wide, dead;
+    private ListView list;
+    private TextView defaultAction, resultCount;
+    private LinearLayout resultsPanel;
+    private EditText searchInput;
+    private CancellationSignal rowsSignal;
+    private boolean searchOpen, focusSearchResults;
+    private int returnPosition = -1;
+    private int renderGeneration;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        ui = new Ui(this);
+        store = new LibraryStore(this);
+        sort = store.sort();
+        UiModeManager modes = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        tv = modes.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        playback = new Playback(this, ui);
+        sources = store.sources();
+        render();
+        PlaylistClient.Source selected = findSource(store.selected());
+        if (selected == null && !sources.isEmpty()) selected = sources.get(0);
+        if (selected != null) select(selected);
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (!playback.isOpen()) render();
+    }
+
+    private void render() {
+        int generation = ++renderGeneration;
+        int position = returnPosition;
+        returnPosition = -1;
+        wide = tv || getResources().getConfiguration().screenWidthDp >= 760;
+        screenBars(tv);
+        cancelRows();
+        list = null;
+        searchInput = null;
+        resultsPanel = null;
+        defaultAction = null;
+        LinearLayout shell = wide ? ui.row() : ui.column();
+        shell.setGravity(Gravity.TOP);
+        shell.setBackgroundColor(Ui.BG);
+        setContentView(shell);
+        if (wide) shell.addView(sidebar(), ui.size(226, -1));
+        LinearLayout content = ui.column();
+        if (wide) shell.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
+        else shell.addView(content, ui.size(-1, -1));
+        int inset = wide ? 36 : 18;
+        content.setPadding(ui.dp(inset), ui.dp(wide ? 27 : 12), ui.dp(inset), ui.dp(wide ? 16 : 6));
+        if (!wide) {
+            LinearLayout brand = ui.row();
+            brand.addView(wordmark(), new LinearLayout.LayoutParams(0, -2, 1));
+            brand.addView(ui.button("Playlists", false, this::playlistManager), ui.size(-2, -2));
+            content.addView(brand, ui.size(-1, -2));
+            ui.gap(content, 13);
+            content.addView(tabs(false), ui.size(-1, -2));
+            ui.gap(content, 18);
+        }
+        if (active != null) {
+            String playlistStatus = active.name();
+            if (wide) playlistStatus += "   /   " + (active.xtream() ? "XTREAM" : "M3U");
+            TextView eyebrow = ui.label(playlistStatus);
+            eyebrow.setSingleLine(true);
+            eyebrow.setEllipsize(TextUtils.TruncateAt.END);
+            content.addView(eyebrow, ui.size(-1, -2));
+            ui.gap(content, 7);
+        }
+        if (active == null) {
+            addEmptyLibrary(content);
+            if (tv && defaultAction != null) defaultAction.requestFocus();
+        } else {
+            renderLibrary(content, generation, position);
+        }
+    }
+
+    private LinearLayout sidebar() {
+        LinearLayout rail = ui.column();
+        rail.setBackgroundColor(Ui.LOW);
+        rail.setPadding(ui.dp(24), ui.dp(28), ui.dp(22), ui.dp(24));
+        rail.addView(wordmark(), ui.size(-1, -2));
+        ui.gap(rail, 38);
+        rail.addView(ui.label("LIBRARY"), ui.size(-1, -2));
+        ui.gap(rail, 10);
+        rail.addView(tabs(true), ui.size(-1, -2));
+        rail.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        rail.addView(ui.button("Manage playlists", false, this::playlistManager), ui.size(-1, -2));
+        return rail;
+    }
+
+    private TextView wordmark() {
+        TextView brand = ui.text("▂▅▃  Signalroom", wide ? 23 : 22, Ui.TEXT, true);
+        brand.setSingleLine();
+        return brand;
+    }
+
+    private LinearLayout tabs(boolean vertical) {
+        LinearLayout tabs = vertical ? ui.column() : ui.row();
+        for (Tab item : Tab.values()) {
+            TextView button = ui.button(item.title, false, () -> {
+                tab = item;
+                resetFilter();
+                render();
+            });
+            button.setSelected(item == tab && show == null);
+            button.setMaxLines(1);
+            button.setHorizontalFadingEdgeEnabled(false);
+            if (!vertical) {
+                button.setTextSize(12);
+                button.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8));
+            }
+            LinearLayout.LayoutParams layout = vertical ? ui.size(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
+            if (vertical) layout.bottomMargin = ui.dp(7);
+            else if (item != Tab.FAVORITES) layout.rightMargin = ui.dp(5);
+            tabs.addView(button, layout);
+        }
+        return tabs;
+    }
+
+    private void addEmptyLibrary(LinearLayout content) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout inside = ui.column();
+        inside.setGravity(Gravity.CENTER_VERTICAL);
+        scroll.addView(inside);
+        content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout card = ui.column();
+        card.setBackground(ui.gradient(0xff30264A, 0xff1B2136, 24));
+        ui.pad(card, wide ? 38 : 23, wide ? 33 : 25);
+        inside.addView(card, ui.size(-1, -2));
+        card.addView(ui.label("IPTV PLAYER"), ui.size(-1, -2));
+        ui.gap(card, 13);
+        card.addView(ui.text("Your channels.\nOne place.", wide ? 48 : 34, Ui.TEXT, true), ui.size(-1, -2));
+        ui.gap(card, 13);
+        TextView description = ui.text("Add an M3U playlist or sign in with Xtream Codes to start watching.", 16, Ui.MUTED, false);
+        description.setLineSpacing(ui.dp(4), 1);
+        card.addView(description, ui.size(-1, -2));
+        ui.gap(card, 24);
+        defaultAction = ui.button("Add playlist   +", true, this::chooseSourceType);
+        card.addView(defaultAction, ui.size(wide ? 175 : -1, -2));
+        ui.gap(inside, 14);
+        TextView formats = ui.text("M3U link  ·  M3U file  ·  Xtream Codes", 13, Ui.MUTED, false);
+        formats.setGravity(Gravity.CENTER);
+        inside.addView(formats, ui.size(-1, -2));
+    }
+
+    private void renderLibrary(LinearLayout content, int generation, int position) {
+        LinearLayout heading = ui.row();
+        TextView title = ui.text(show == null ? tab.title : show.title(), wide ? 37 : 31, Ui.TEXT, true);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        if (show != null) heading.addView(ui.button("Back", false, () -> {
+            resetFilter();
+            render();
+        }), ui.size(-2, -2));
+        content.addView(heading, ui.size(-1, -2));
+        ui.gap(content, 6);
+        if (wide && show == null) content.addView(ui.text(tab.description, 15, Ui.MUTED, false), ui.size(-1, -2));
+        ui.gap(content, wide ? 15 : 7);
+        if (show == null) content.addView(toolsRow(), ui.size(-1, -2));
+        ui.gap(content, 10);
+        if (searchOpen && show == null) addSearchField(content);
+        resultsPanel = ui.column();
+        content.addView(resultsPanel, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (tv && !searchOpen && defaultAction != null) defaultAction.requestFocus();
+        loadRows(resultsPanel, generation, position);
+    }
+
+    private void refreshSearchResults() {
+        if (searchInput != null && resultsPanel != null) loadRows(resultsPanel, ++renderGeneration, 0);
+    }
+
+    private void cancelRows() {
+        handler.removeCallbacks(updateSearch);
+        if (rowsSignal != null) rowsSignal.cancel();
+    }
+
+    private void loadRows(LinearLayout content, int generation, int position) {
+        cancelRows();
+        CancellationSignal signal = new CancellationSignal();
+        rowsSignal = signal;
+        Set<String> hiddenGroups = new HashSet<>(locked);
+        hiddenGroups.removeAll(unlocked);
+        CatalogIndex.Rows rows = show == null
+                ? library.rows(tabKind(), favorites, group, query, hiddenGroups, sort)
+                : new EpisodeRows(episodes);
+        boolean showMatchesFirst = searchOpen && !query.isEmpty() && position <= 0;
+        if (content.getChildCount() == 0) {
+            content.addView(ui.text("Loading titles…", 16, Ui.MUTED, false), ui.size(-1, -2));
+        }
+        work.execute(() -> {
+            try {
+                signal.throwIfCanceled();
+                if (showMatchesFirst) {
+                    List<CatalogIndex.Row> first = rows.page(0, PAGE_SIZE, signal);
+                    boolean hasMore = first.size() == PAGE_SIZE;
+                    displayRows(content, generation, rows, first.size(), 0, 0, first, hasMore);
+                    if (hasMore) {
+                        int actualCount = rows.size(signal);
+                        runOnUiThread(() -> {
+                            if (dead || generation != renderGeneration || list == null || playback.isOpen()) return;
+                            EntriesAdapter adapter = (EntriesAdapter) list.getAdapter();
+                            adapter.count = actualCount;
+                            adapter.notifyDataSetChanged();
+                            resultCount.setText(resultsLabel(actualCount, false));
+                        });
+                    }
+                } else {
+                    int count = rows.size(signal);
+                    int selected = count == 0 ? 0 : Math.max(0, Math.min(position, count - 1));
+                    int offset = selected / PAGE_SIZE * PAGE_SIZE;
+                    List<CatalogIndex.Row> first = count == 0 ? Collections.emptyList()
+                            : rows.page(offset, PAGE_SIZE, signal);
+                    displayRows(content, generation, rows, count, selected, offset, first, false);
+                }
+            } catch (OperationCanceledException ignored) {
+                // A newer query owns the results.
+            } catch (RuntimeException error) {
+                runOnUiThread(() -> {
+                    if (dead || generation != renderGeneration || playback.isOpen()) return;
+                    content.removeAllViews();
+                    list = null;
+                    content.addView(ui.text(safeError(error), 16, Ui.MUTED, false), ui.size(-1, -2));
+                });
+            }
+        });
+    }
+
+    private void displayRows(LinearLayout content, int generation, CatalogIndex.Rows rows, int count,
+                             int selected, int pageOffset, List<CatalogIndex.Row> first, boolean counting) {
+        runOnUiThread(() -> {
+            if (dead || generation != renderGeneration || playback.isOpen()) return;
+            content.removeAllViews();
+            list = null;
+            showRows(content, rows, count, selected, pageOffset, first, counting);
+        });
+    }
+
+    private String resultsLabel(int count, boolean counting) {
+        String results = counting ? getString(R.string.search_matches)
+                : getResources().getQuantityString(R.plurals.catalog_items, count, count);
+        if (!query.isEmpty()) results += "  ·  “" + query + "”";
+        if (group != null) results += "  ·  " + group + (isLocked(group) ? "  ·  Locked" : "");
+        return results;
+    }
+
+    private void showRows(LinearLayout content, CatalogIndex.Rows rows, int count, int selected,
+                          int pageOffset, List<CatalogIndex.Row> first, boolean counting) {
+        resultCount = ui.label(resultsLabel(count, counting));
+        resultCount.setSingleLine();
+        resultCount.setEllipsize(TextUtils.TruncateAt.END);
+        content.addView(resultCount, ui.size(-1, -2));
+        ui.gap(content, 8);
+        if (count == 0) {
+            String message;
+            if (!query.isEmpty()) message = "No titles match your search.";
+            else if (tab == Tab.FAVORITES) message = "Open a title’s options to add it to Favorites.";
+            else message = "This playlist has no " + tab.title.toLowerCase(Locale.ROOT) + " entries.";
+            TextView empty = ui.text(message, 16, Ui.MUTED, false);
+            ui.pad(empty, 16, 20);
+            empty.setBackground(ui.shape(Ui.LOW, 14, Ui.LINE));
+            content.addView(empty, ui.size(-1, -2));
+            return;
+        }
+        list = new ListView(this);
+        list.setId(resultListId);
+        list.setDivider(null);
+        list.setDividerHeight(ui.dp(5));
+        if (tv) list.setFocusableInTouchMode(true);
+        list.setSelector(ui.shape(0xff363050, 12, Ui.ACCENT));
+        list.setDrawSelectorOnTop(false);
+        list.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        list.setClipToPadding(false);
+        list.setPadding(0, 0, 0, ui.dp(6));
+        EntriesAdapter adapter = new EntriesAdapter(rows, count, pageOffset, first);
+        list.setAdapter(adapter);
+        list.setOnItemClickListener((parent, row, position, id) -> {
+            CatalogIndex.Row item = adapter.getItem(position);
+            if (item == null) return;
+            returnPosition = position;
+            open(item, rows);
+        });
+        list.setOnItemLongClickListener((parent, row, position, id) -> {
+            optionsAt(position);
+            return true;
+        });
+        content.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (focusSearchResults || tv && (searchInput == null || !searchInput.hasFocus())) list.requestFocus();
+        focusSearchResults = false;
+        list.setSelection(selected);
+    }
+
+    private LinearLayout toolsRow() {
+        LinearLayout tools = ui.row();
+        TextView categories = ui.button("Categories", false, this::categories);
+        defaultAction = categories;
+        tools.addView(categories, ui.size(-2, -2));
+        TextView search = ui.button(searchOpen ? "Close search" : "Search", false, this::search);
+        TextView order = ui.button(sort == Catalog.Sort.ASCENDING ? "A–Z"
+                : sort == Catalog.Sort.DESCENDING ? "Z–A" : "Sort", false, this::sort);
+        TextView options = ui.button("Options", false, this::currentOptions);
+        for (TextView button : new TextView[]{search, order, options}) {
+            LinearLayout.LayoutParams layout = ui.size(-2, -2);
+            layout.leftMargin = ui.dp(wide ? 10 : 5);
+            if (!wide) {
+                button.setTextSize(12);
+                button.setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7));
+            }
+            tools.addView(button, layout);
+        }
+        if (!wide) categories.setTextSize(12);
+        return tools;
+    }
+
+    private Catalog.Kind tabKind() {
+        return switch (tab) {
+            case LIVE -> Catalog.Kind.LIVE;
+            case MOVIES -> Catalog.Kind.MOVIE;
+            case SERIES -> Catalog.Kind.SERIES;
+            case FAVORITES -> null;
+        };
+    }
+
+    private record EpisodeRows(List<Catalog.Entry> entries) implements CatalogIndex.Rows {
+        @Override public int size() { return entries.size(); }
+
+        @Override public List<CatalogIndex.Row> page(int offset, int limit) {
+            List<CatalogIndex.Row> rows = new ArrayList<>();
+            for (int i = offset; i < entries.size() && i - offset < limit; i++) {
+                rows.add(new CatalogIndex.Row(i, entries.get(i)));
+            }
+            return rows;
+        }
+
+        @Override public CatalogIndex.Row adjacent(CatalogIndex.Row current, int direction) {
+            int position = (int) current.sequence() + direction;
+            return position >= 0 && position < entries.size()
+                    ? new CatalogIndex.Row(position, entries.get(position)) : null;
+        }
+    }
+
+    private final class EntriesAdapter extends BaseAdapter {
+        private final CatalogIndex.Rows rows;
+        private int count;
+        private final LruCache<Integer, List<CatalogIndex.Row>> pages = new LruCache<>(5);
+        private final Set<Integer> pending = new HashSet<>();
+
+        EntriesAdapter(CatalogIndex.Rows rows, int count, int pageOffset, List<CatalogIndex.Row> first) {
+            this.rows = rows;
+            this.count = count;
+            pages.put(pageOffset, first);
+        }
+
+        @Override public int getCount() { return count; }
+
+        @Override public CatalogIndex.Row getItem(int position) {
+            int offset = position / PAGE_SIZE * PAGE_SIZE;
+            List<CatalogIndex.Row> page = pages.get(offset);
+            if (page != null) {
+                int index = position - offset;
+                return index < page.size() ? page.get(index) : null;
+            }
+            if (pending.add(offset)) {
+                work.execute(() -> {
+                    List<CatalogIndex.Row> result;
+                    try {
+                        result = rows.page(offset, PAGE_SIZE);
+                    } catch (RuntimeException error) {
+                        runOnUiThread(() -> {
+                            if (!dead && list != null && list.getAdapter() == this) toast(safeError(error));
+                        });
+                        return;
+                    }
+                    runOnUiThread(() -> {
+                        if (dead || list == null || list.getAdapter() != this) return;
+                        pending.remove(offset);
+                        pages.put(offset, result);
+                        notifyDataSetChanged();
+                    });
+                });
+            }
+            return null;
+        }
+
+        @Override public long getItemId(int position) { return position; }
+
+        @Override public View getView(int position, View previous, ViewGroup parent) {
+            EntryRow row = previous instanceof EntryRow ? (EntryRow) previous : new EntryRow();
+            CatalogIndex.Row item = getItem(position);
+            row.bind(item == null ? null : item.entry());
+            return row;
+        }
+    }
+
+    private final class EntryRow extends LinearLayout {
+        private final TextView tile, name, category, star;
+
+        EntryRow() {
+            super(MainActivity.this);
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setMinimumHeight(ui.dp(wide ? 64 : 58));
+            ui.pad(this, 10, 6);
+            setBackground(ui.shape(0x781B2034, 12, 0x9930374E));
+            tile = ui.text("", 13, Ui.ACCENT, true);
+            tile.setGravity(Gravity.CENTER);
+            tile.setBackground(ui.shape(0xff302B46, 9, 0xff463C63));
+            addView(tile, ui.size(wide ? 47 : 39, 36));
+            LinearLayout labels = ui.column();
+            labels.setPadding(ui.dp(12), 0, ui.dp(5), 0);
+            name = ui.text("", 16, Ui.TEXT, true);
+            category = ui.text("", 12, Ui.MUTED, false);
+            for (TextView text : new TextView[]{name, category}) {
+                text.setSingleLine();
+                text.setEllipsize(TextUtils.TruncateAt.END);
+                labels.addView(text, ui.size(-1, -2));
+            }
+            addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+            star = ui.text("", 19, Ui.ACCENT, true);
+            star.setGravity(Gravity.CENTER);
+            addView(star, ui.size(27, -2));
+        }
+
+        void bind(Catalog.Entry entry) {
+            if (entry == null) {
+                tile.setText("");
+                name.setText(R.string.loading_row);
+                category.setText("");
+                star.setText("");
+                return;
+            }
+            boolean hidden = isLocked(entry.group()) && show == null;
+            String monogram = entry.title().substring(0, entry.title().offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
+            tile.setText(entry.number() > 0 ? String.format(Locale.ROOT, "%02d", entry.number()) : hidden ? "—" : monogram);
+            name.setText(hidden ? "Locked title" : entry.title());
+            category.setText(entry.group());
+            star.setText(favorites.contains(entry.id()) && !hidden ? "★" : "›");
+        }
+    }
+
+    private void categories() {
+        CatalogIndex index = library;
+        Catalog.Kind kind = tabKind();
+        Set<String> saved = new HashSet<>(favorites);
+        runTask("Loading categories…", () -> index.categories(kind, saved), this::showCategories);
+    }
+
+    private void showCategories(List<String> groups) {
+        String[] choices = new String[groups.size() + 1];
+        choices[0] = "All categories";
+        for (int i = 0; i < groups.size(); i++) {
+            String category = groups.get(i);
+            choices[i + 1] = category + (isLocked(category) ? "  ·  Locked" : "");
+        }
+        new AlertDialog.Builder(this).setTitle("Categories")
+                .setSingleChoiceItems(choices, group == null ? 0 : groups.indexOf(group) + 1, (dialog, which) -> {
+                    dialog.dismiss();
+                    String target = which == 0 ? null : groups.get(which - 1);
+                    Runnable apply = () -> {
+                        group = target;
+                        render();
+                    };
+                    if (target == null) apply.run();
+                    else withUnlocked(target, apply);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void search() {
+        if (searchOpen) {
+            hideKeyboard();
+            searchOpen = false;
+            query = "";
+            render();
+            return;
+        }
+        searchOpen = true;
+        render();
+        if (searchInput != null) {
+            EditText input = searchInput;
+            input.requestFocus();
+            input.post(() -> {
+                if (input == searchInput && input.hasFocus()) {
+                    getSystemService(InputMethodManager.class).showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+                }
+            });
+        }
+    }
+
+    private void addSearchField(LinearLayout content) {
+        searchInput = field(getString(R.string.search_hint), InputType.TYPE_CLASS_TEXT);
+        searchInput.setText(query);
+        searchInput.setSelection(searchInput.length());
+        searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        searchInput.setNextFocusDownId(resultListId);
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                String nextQuery = text.toString().trim();
+                if (nextQuery.equals(query)) return;
+                query = nextQuery;
+                ++renderGeneration;
+                cancelRows();
+                handler.postDelayed(updateSearch, 150);
+            }
+            @Override public void afterTextChanged(Editable text) {}
+        });
+        searchInput.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+            hideKeyboard();
+            focusSearchResults = true;
+            refreshSearchResults();
+            return true;
+        });
+        content.addView(searchInput, ui.size(-1, -2));
+        ui.gap(content, 8);
+    }
+
+    private void hideKeyboard() {
+        if (searchInput != null) {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(searchInput.getWindowToken(), 0);
+        }
+    }
+
+    private void sort() {
+        new AlertDialog.Builder(this).setTitle("Sort by")
+                .setSingleChoiceItems(new String[]{"Playlist order", "Name A–Z", "Name Z–A"}, sort.ordinal(), (dialog, which) -> {
+                    sort = Catalog.Sort.values()[which];
+                    store.sort(sort);
+                    dialog.dismiss();
+                    render();
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void currentOptions() {
+        if (list == null || list.getCount() == 0) {
+            if (group != null) toggleCategory(group);
+            else toast("Select a title to see its options.");
+            return;
+        }
+        int position = list.getSelectedItemPosition();
+        if (position < 0) position = list.getFirstVisiblePosition();
+        optionsAt(position);
+    }
+
+    private void optionsAt(int position) {
+        if (list == null || position < 0 || position >= list.getCount()) return;
+        EntriesAdapter adapter = (EntriesAdapter) list.getAdapter();
+        CatalogIndex.Row item = adapter.getItem(position);
+        if (item == null) return;
+        returnPosition = position;
+        entryOptions(item, adapter.rows);
+    }
+
+    private void entryOptions(CatalogIndex.Row item, CatalogIndex.Rows queue) {
+        Catalog.Entry entry = item.entry();
+        if (isLocked(entry.group()) && show == null) {
+            withUnlocked(entry.group(), () -> {
+                render();
+                entryOptions(item, queue);
+            });
+            return;
+        }
+        boolean starred = favorites.contains(entry.id());
+        boolean episode = entry.kind() == Catalog.Kind.EPISODE;
+        boolean isShow = entry.kind() == Catalog.Kind.SERIES && !entry.seriesId().isEmpty();
+        List<String> options = new ArrayList<>();
+        options.add(isShow ? "View episodes" : "Play");
+        if (!episode) {
+            options.add(starred ? "Remove favorite" : "Add to favorites");
+            options.add((locked.contains(entry.group()) ? "Unlock " : "Lock ") + entry.group());
+        }
+        new AlertDialog.Builder(this).setTitle(entry.title())
+                .setItems(options.toArray(new String[0]), (dialog, which) -> {
+                    if (which == 0) open(item, queue);
+                    if (which == 1) {
+                        if (starred) favorites.remove(entry.id());
+                        else favorites.add(entry.id());
+                        store.favorites(active.id(), favorites);
+                        render();
+                    }
+                    if (which == 2) toggleCategory(entry.group());
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private boolean isLocked(String category) {
+        return locked.contains(category) && !unlocked.contains(category);
+    }
+
+    private void withUnlocked(String category, Runnable after) {
+        if (!isLocked(category)) {
+            after.run();
+            return;
+        }
+        requestPin(false, () -> {
+            unlocked.add(category);
+            after.run();
+        });
+    }
+
+    private void toggleCategory(String category) {
+        boolean remove = locked.contains(category);
+        requestPin(!store.hasPin(), () -> {
+            if (remove) locked.remove(category);
+            else locked.add(category);
+            unlocked.remove(category);
+            store.locked(active.id(), locked);
+            render();
+        });
+    }
+
+    private void requestPin(boolean create, Runnable after) {
+        EditText pin = field("4–8 digit PIN", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(create ? "Set parental PIN" : "Enter parental PIN")
+                .setView(wrap(pin)).setPositiveButton(create ? "Set PIN" : "Unlock", null)
+                .setNegativeButton("Cancel", null).create();
+        showInput(dialog, pin);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            String value = pin.getText().toString();
+            if (!value.matches("[0-9]{4,8}")) {
+                pin.setError("Enter 4–8 digits.");
+                return;
+            }
+            if (!create && !store.acceptsPin(value)) {
+                pin.setError("Incorrect PIN.");
+                return;
+            }
+            if (create) store.createPin(value);
+            dialog.dismiss();
+            after.run();
+        });
+    }
+
+    private void playlistManager() {
+        if (sources.isEmpty()) {
+            chooseSourceType();
+            return;
+        }
+        String[] choices = new String[sources.size() + 1];
+        for (int i = 0; i < sources.size(); i++) {
+            PlaylistClient.Source source = sources.get(i);
+            choices[i] = source.name() + (source.equals(active) ? "  ·  Active" : "");
+        }
+        choices[choices.length - 1] = "Add another playlist";
+        new AlertDialog.Builder(this).setTitle("Playlists").setItems(choices, (dialog, which) -> {
+            if (which == sources.size()) chooseSourceType();
+            else sourceActions(sources.get(which));
+        }).setNegativeButton("Close", null).show();
+    }
+
+    private void sourceActions(PlaylistClient.Source source) {
+        String action = source.equals(active) ? "Return to playlist" : "Open playlist";
+        new AlertDialog.Builder(this).setTitle(source.name())
+                .setItems(new String[]{action, "Refresh channels", "Remove playlist"}, (dialog, which) -> {
+                    if (which == 0 && !source.equals(active)) select(source);
+                    if (which == 1) importSource(source, false);
+                    if (which == 2) removeSource(source);
+                }).setNegativeButton("Back", (dialog, which) -> playlistManager()).show();
+    }
+
+    private void removeSource(PlaylistClient.Source source) {
+        new AlertDialog.Builder(this).setTitle("Remove playlist?")
+                .setMessage(source.name() + " and its favorites will be removed from this device.")
+                .setPositiveButton("Remove", (dialog, which) -> {
+                    List<PlaylistClient.Source> remaining = new ArrayList<>(sources);
+                    remaining.remove(source);
+                    PlaylistClient.Source next = source.equals(active) ? (remaining.isEmpty() ? null : remaining.get(0)) : active;
+                    if (!store.updateSources(remaining, next == null ? "" : next.id())) {
+                        toast("Could not update the playlist library.");
+                        return;
+                    }
+                    sources = remaining;
+                    store.remove(source.id());
+                    if (source.address().startsWith("content:") && remaining.stream()
+                            .noneMatch(other -> other.address().equals(source.address()))) {
+                        try {
+                            getContentResolver().releasePersistableUriPermission(Uri.parse(source.address()),
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        } catch (SecurityException ignored) {
+                        }
+                    }
+                    if (next == null) applyPlaylist(null, null);
+                    else if (!next.equals(active)) {
+                        applyPlaylist(null, null);
+                        select(next);
+                    }
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void chooseSourceType() {
+        new AlertDialog.Builder(this).setTitle("Add playlist")
+                .setItems(new String[]{"M3U link", "Xtream Codes", "M3U file"}, (dialog, which) -> {
+                    if (which == 2) {
+                        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                        try {
+                            startActivityForResult(picker, PICK_FILE);
+                        } catch (android.content.ActivityNotFoundException unavailable) {
+                            toast("This device has no file picker. Use an M3U link.");
+                        }
+                    } else sourceForm(which == 1);
+                }).setNegativeButton("Cancel", null).show();
+    }
+
+    private void sourceForm(boolean xtream) {
+        LinearLayout fields = ui.column();
+        EditText name = field("Playlist name (optional)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        EditText address = field(xtream ? "Server URL" : "M3U playlist URL",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            address.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        }
+        EditText username = field("Username", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        EditText password = field("Password", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        fields.addView(address);
+        fields.addView(name);
+        if (xtream) {
+            fields.addView(username);
+            fields.addView(password);
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(wrap(fields));
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(xtream ? "Xtream Codes" : "M3U link")
+                .setView(scroll).setPositiveButton("Add playlist", null).setNegativeButton("Cancel", null).create();
+        showInput(dialog, address);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            try {
+                PlaylistClient.Source source = PlaylistClient.Source.create(name.getText().toString(),
+                        address.getText().toString(), username.getText().toString(), password.getText().toString(), xtream);
+                dialog.dismiss();
+                importSource(source, true);
+            } catch (IOException invalid) {
+                address.setError(invalid.getMessage());
+            }
+        });
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_FILE || result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException unavailable) {
+            toast("This file provider cannot grant access for future refreshes.");
+            return;
+        }
+        String name = "Local playlist";
+        try (android.database.Cursor cursor = getContentResolver().query(uri,
+                new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) name = Catalog.first(cursor.getString(0), name);
+        } catch (RuntimeException ignored) {
+        }
+        importSource(new PlaylistClient.Source(java.util.UUID.randomUUID().toString(), name,
+                uri.toString(), "", "", false), true);
+    }
+
+    private void importSource(PlaylistClient.Source source, boolean fresh) {
+        List<PlaylistClient.Source> updated = new ArrayList<>(sources);
+        if (fresh) updated.add(source);
+        String message = fresh ? "Importing playlist…" : "Refreshing playlist…";
+        runTask(message, progress -> {
+            CatalogIndex index = store.replaceCatalog(source.id(), entries -> {
+                long[] total = {0};
+                Catalog.EntrySink reporting = entry -> {
+                    entries.add(entry);
+                    if (++total[0] % 10_000 == 0) {
+                        progress.accept(message + "\n" + String.format(Locale.getDefault(), "%,d titles", total[0]));
+                    }
+                };
+                Catalog.Entry manifest;
+                if (!source.address().startsWith("content:")) {
+                    manifest = PlaylistClient.load(source, reporting);
+                } else {
+                    InputStream file = getContentResolver().openInputStream(Uri.parse(source.address()));
+                    if (file == null) throw new IOException("Could not open the selected file.");
+                    manifest = PlaylistClient.readM3u(file, null, reporting);
+                }
+                progress.accept("Preparing titles…");
+                return manifest;
+            });
+            if (!store.updateSources(updated, source.id())) {
+                if (fresh) index.remove();
+                throw new IOException("Could not save the playlist library.");
+            }
+            return new ActiveCatalog(index, index.firstKind());
+        }, result -> {
+            sources = updated;
+            applyPlaylist(source, result);
+        });
+    }
+
+    private void select(PlaylistClient.Source source) {
+        List<PlaylistClient.Source> currentSources = new ArrayList<>(sources);
+        runTask("Opening playlist…", () -> {
+            CatalogIndex result = store.openCatalog(source.id());
+            if (result == null) return null;
+            if (!store.updateSources(currentSources, source.id())) {
+                throw new IOException("Could not save the active playlist.");
+            }
+            return new ActiveCatalog(result, result.firstKind());
+        }, result -> {
+            if (result == null) importSource(source, false);
+            else applyPlaylist(source, result);
+        });
+    }
+
+    private record ActiveCatalog(CatalogIndex index, Catalog.Kind firstKind) {}
+
+    private void applyPlaylist(PlaylistClient.Source source, ActiveCatalog catalog) {
+        active = source;
+        library = catalog == null ? null : catalog.index();
+        favorites = source == null ? new HashSet<>() : store.favorites(source.id());
+        locked = source == null ? new HashSet<>() : store.locked(source.id());
+        unlocked.clear();
+        Catalog.Kind first = catalog == null ? Catalog.Kind.LIVE : catalog.firstKind();
+        tab = switch (first) {
+            case MOVIE -> Tab.MOVIES;
+            case SERIES -> Tab.SERIES;
+            default -> Tab.LIVE;
+        };
+        resetFilter();
+        render();
+    }
+
+    private PlaylistClient.Source findSource(String id) {
+        for (PlaylistClient.Source source : sources) if (source.id().equals(id)) return source;
+        return null;
+    }
+
+    private void resetFilter() {
+        group = null;
+        query = "";
+        searchOpen = false;
+        focusSearchResults = false;
+        show = null;
+        episodes = new ArrayList<>();
+        returnPosition = -1;
+    }
+
+    private void open(CatalogIndex.Row item, CatalogIndex.Rows queue) {
+        Catalog.Entry entry = item.entry();
+        Runnable action = () -> {
+            if (entry.kind() == Catalog.Kind.SERIES && !entry.seriesId().isEmpty()) {
+                PlaylistClient.Source source = active;
+                runTask("Loading episodes…", () -> PlaylistClient.episodes(source, entry), result -> {
+                    resetFilter();
+                    episodes = result;
+                    show = entry;
+                    render();
+                });
+            } else {
+                preparePlayback(item, queue);
+            }
+        };
+        if (show == null) withUnlocked(entry.group(), action);
+        else action.run();
+    }
+
+    private void preparePlayback(CatalogIndex.Row item, CatalogIndex.Rows queue) {
+        hideKeyboard();
+        cancelRows();
+        playing = item;
+        playbackQueue = queue;
+        previous = next = null;
+        Catalog.Entry entry = item.entry();
+        screenBars(true);
+        playback.open(entry, active.xtream(), this::closePlayback,
+                () -> changeChannel(-1), () -> changeChannel(1),
+                entry.kind() == Catalog.Kind.EPISODE ? null : () -> {
+                    boolean added = favorites.add(entry.id());
+                    if (!added) favorites.remove(entry.id());
+                    store.favorites(active.id(), favorites);
+                    return added;
+                }, favorites.contains(entry.id()));
+        work.execute(() -> {
+            try {
+                CatalogIndex.Row before = queue.adjacent(item, -1);
+                CatalogIndex.Row after = queue.adjacent(item, 1);
+                runOnUiThread(() -> {
+                    if (dead || playing != item || !playback.isOpen()) return;
+                    previous = before;
+                    next = after;
+                    playback.setNavigation(before != null, after != null);
+                });
+            } catch (RuntimeException error) {
+                // Navigation is optional and must not interrupt a playable stream.
+            }
+        });
+    }
+
+    private void changeChannel(int amount) {
+        CatalogIndex.Row target = amount < 0 ? previous : next;
+        if (target == null || playbackQueue == null) return;
+        open(target, playbackQueue);
+    }
+
+    private void closePlayback() {
+        playback.close();
+        digits.setLength(0);
+        handler.removeCallbacks(tuneDigits);
+        playbackQueue = null;
+        playing = previous = next = null;
+        render();
+    }
+
+    private void finishNumber() {
+        if (digits.length() == 0 || library == null) return;
+        long number = Long.parseLong(digits.toString());
+        digits.setLength(0);
+        CatalogIndex index = library;
+        runTask("Finding channel…", () -> index.channel(number), target -> {
+            if (target == null) {
+                toast("Channel " + number + " is unavailable.");
+                return;
+            }
+            if (show != null) resetFilter();
+            open(target, index.rows(Catalog.Kind.LIVE, Collections.emptySet(), null, "",
+                    Collections.emptySet(), Catalog.Sort.PLAYLIST));
+        });
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (active != null && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            int key = event.getKeyCode();
+            if (tv && !(getCurrentFocus() instanceof EditText)
+                    && key >= KeyEvent.KEYCODE_0 && key <= KeyEvent.KEYCODE_9) {
+                if (digits.length() == 10) digits.setLength(0);
+                digits.append(key - KeyEvent.KEYCODE_0);
+                handler.removeCallbacks(tuneDigits);
+                handler.postDelayed(tuneDigits, 900);
+                return true;
+            }
+            if (playback.isOpen()) {
+                if (key == KeyEvent.KEYCODE_CHANNEL_UP || key == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+                    changeChannel(key == KeyEvent.KEYCODE_CHANNEL_UP ? 1 : -1);
+                    return true;
+                }
+            } else if (key == KeyEvent.KEYCODE_MENU && list != null) {
+                currentOptions();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public void onBackPressed() {
+        if (playback.isOpen()) closePlayback();
+        else if (searchOpen) search();
+        else if (show != null || group != null || !query.isEmpty()) {
+            resetFilter();
+            render();
+        } else super.onBackPressed();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (playback != null) playback.resume();
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        playback.suspend();
+        handler.removeCallbacks(tuneDigits);
+        digits.setLength(0);
+        if (!unlocked.isEmpty()) {
+            boolean protectedPlayback = playback.isOpen() && (show != null && locked.contains(show.group())
+                    || playing != null && locked.contains(playing.entry().group()));
+            boolean protectedSeries = show != null && locked.contains(show.group());
+            unlocked.clear();
+            if (protectedSeries) resetFilter();
+            if (protectedPlayback) closePlayback();
+            else if (!playback.isOpen()) render();
+        }
+    }
+
+    @Override protected void onDestroy() {
+        dead = true;
+        cancelRows();
+        handler.removeCallbacksAndMessages(null);
+        work.shutdownNow();
+        playback.close();
+        super.onDestroy();
+    }
+
+    private interface Task<T> { T run() throws Exception; }
+    private interface Done<T> { void apply(T result); }
+    private interface ProgressTask<T> { T run(Consumer<String> progress) throws Exception; }
+
+    private <T> void runTask(String message, Task<T> task, Done<T> done) {
+        runTask(message, ignored -> task.run(), done);
+    }
+
+    private <T> void runTask(String message, ProgressTask<T> task, Done<T> done) {
+        LinearLayout progress = ui.row();
+        ui.pad(progress, 23, 22);
+        progress.addView(new ProgressBar(this), ui.size(37, 37));
+        TextView text = ui.text(message, 17, Ui.TEXT, true);
+        text.setPadding(ui.dp(15), 0, 0, 0);
+        progress.addView(text);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(progress).setCancelable(false).show();
+        work.execute(() -> {
+            try {
+                T result = task.run(update -> runOnUiThread(() -> {
+                    if (!dead && dialog.isShowing()) text.setText(update);
+                }));
+                runOnUiThread(() -> {
+                    if (dead || isFinishing()) return;
+                    dialog.dismiss();
+                    done.apply(result);
+                });
+            } catch (Exception error) {
+                String explanation = safeError(error);
+                runOnUiThread(() -> {
+                    if (dead || isFinishing()) return;
+                    dialog.dismiss();
+                    new AlertDialog.Builder(this).setTitle("Could not load content")
+                            .setMessage(explanation).setPositiveButton("OK", null).show();
+                });
+            }
+        });
+    }
+
+    private static String safeError(Exception error) {
+        if (error instanceof java.net.UnknownHostException || error instanceof java.net.SocketTimeoutException
+                || error instanceof java.net.ConnectException) {
+            return "Could not reach the source. Check the address and your connection.";
+        }
+        String message = error.getMessage();
+        if (error instanceof IOException && message != null
+                && (message.startsWith("The ") || message.startsWith("This ")
+                || message.startsWith("Enter ") || message.startsWith("Could not "))) return message;
+        return "Check the source address, account details, or playlist format and try again.";
+    }
+
+    private void screenBars(boolean hide) {
+        Window window = getWindow();
+        window.getDecorView().setSystemUiVisibility(hide
+                ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                : 0);
+    }
+
+    private EditText field(String hint, int type) {
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setInputType(type);
+        field.setHint(hint);
+        field.setTextSize(16);
+        field.setMinHeight(ui.dp(56));
+        field.setTextColor(Ui.TEXT);
+        field.setHintTextColor(Ui.MUTED);
+        return field;
+    }
+
+    private LinearLayout wrap(View child) {
+        LinearLayout panel = ui.column();
+        panel.setPadding(ui.dp(23), 0, ui.dp(23), ui.dp(10));
+        panel.addView(child, ui.size(-1, -2));
+        return panel;
+    }
+
+    private void showInput(AlertDialog dialog, EditText field) {
+        dialog.show();
+        if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(tv
+                ? WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                : WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        field.requestFocus();
+    }
+
+    private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_SHORT).show(); }
+}

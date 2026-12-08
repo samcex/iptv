@@ -1,0 +1,23 @@
+# Signalroom IPTV
+
+Signalroom is a native, bring-your-own-playlist Android application. The same APK installs on Android 7.0 and higher, including Android TV. Android TV opens a wide layout with D-pad focus and a TV launcher banner.
+
+## Use the player
+
+1. Open **Add playlist**. Enter an M3U URL, pick an M3U file, or enter the server address, username, and password supplied by your Xtream provider.
+2. Browse Live TV, Movies, or Series. Use Categories, Search, or Sort to narrow the list. Matching channel and title names appear as you type. Open an Xtream series to see its episodes.
+3. Long-press a title on a phone or hold OK on a TV remote to open its options. The options include adding a favorite and locking the title’s category with a PIN. You can also save a favorite from the player.
+4. On TV, enter a Live TV channel number on a remote with number keys. Wait briefly for the channel to tune. Channel Up and Channel Down step through the current playback list when those keys are available.
+5. Use **Manage playlists** to switch, refresh, or remove playlists. The most recent successful import is cached locally, so the channel list can open while a provider is offline.
+
+Signalroom streams M3U and Xtream playlists into an on-device catalog and loads titles in pages. Catalog size depends on available device storage. Your provider and device determine which streams it can play. Playback uses AndroidX Media3 for HLS, DASH, and supported progressive media. The app supports ordinary HTTP and HTTPS providers. An HTTPS provider encrypts the connection. Playlist URLs, provider credentials, favorites, and category selections are stored in the app’s private storage on that device.
+
+## Build
+
+Use JDK 17 and install Android SDK Platform 35 and Android SDK Build Tools. Set `ANDROID_HOME` to your SDK directory or use Android Studio to open this project. On Linux or macOS:
+
+```sh
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. Install it from a file manager or run `adb install -r app/build/outputs/apk/debug/app-debug.apk` with your phone or TV connected. The debug APK is suitable for sideloading. Store distribution requires a release build with your own signing key and developer account.
