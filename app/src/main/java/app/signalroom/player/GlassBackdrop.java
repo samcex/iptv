@@ -12,13 +12,13 @@ import android.graphics.drawable.Drawable;
 
 final class GlassBackdrop extends Drawable {
     private final Paint paint = new Paint();
-    private final int background, teal, blue;
+    private final int background, upperColor, lowerColor;
     private Shader upper, lower;
 
-    GlassBackdrop(int background, int teal, int blue) {
+    GlassBackdrop(int background, int upperColor, int lowerColor) {
         this.background = background;
-        this.teal = teal;
-        this.blue = blue;
+        this.upperColor = upperColor;
+        this.lowerColor = lowerColor;
     }
 
     @Override protected void onBoundsChange(Rect bounds) {
@@ -27,9 +27,9 @@ final class GlassBackdrop extends Drawable {
         float width = bounds.width();
         float height = bounds.height();
         upper = new RadialGradient(bounds.left + width * .85f, bounds.top + height * .23f,
-                Math.max(width, height) * .66f, teal, Color.TRANSPARENT, Shader.TileMode.CLAMP);
+                Math.max(width, height) * .58f, upperColor, Color.TRANSPARENT, Shader.TileMode.CLAMP);
         lower = new RadialGradient(bounds.left + width * .08f, bounds.top + height * .94f,
-                Math.max(width, height) * .65f, blue, Color.TRANSPARENT, Shader.TileMode.CLAMP);
+                Math.max(width, height) * .62f, lowerColor, Color.TRANSPARENT, Shader.TileMode.CLAMP);
     }
 
     @Override public void draw(Canvas canvas) {

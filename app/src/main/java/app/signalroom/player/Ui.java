@@ -37,8 +37,8 @@ final class Ui {
     }
 
     GlassBackdrop backdrop() {
-        return new GlassBackdrop(background, context.getColor(R.color.app_backdrop_teal),
-                context.getColor(R.color.app_backdrop_blue));
+        return new GlassBackdrop(background, context.getColor(R.color.app_backdrop_upper),
+                context.getColor(R.color.app_backdrop_lower));
     }
 
     int dp(float value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }
@@ -55,7 +55,7 @@ final class Ui {
     }
 
     TextView label(String value) {
-        TextView text = text(value, 11, accent, true);
+        TextView text = text(value, 11, muted, true);
         text.setLetterSpacing(.13f);
         return text;
     }
@@ -93,18 +93,23 @@ final class Ui {
         view.setFocusable(true);
         view.setClickable(true);
         StateListDrawable background = new StateListDrawable();
+        int controlFocus = context.getColor(R.color.app_control_focus);
         background.addState(new int[]{-android.R.attr.state_enabled}, shape(rail, 11, outline));
-        background.addState(new int[]{android.R.attr.state_pressed}, shape(accentPressed, 11, accentPressed));
-        background.addState(new int[]{android.R.attr.state_focused}, shape(primary ? accentPressed : accent, 11, accentPressed));
+        background.addState(new int[]{android.R.attr.state_pressed},
+                shape(primary ? accentPressed : controlFocus, 11, accent, 2));
+        background.addState(new int[]{android.R.attr.state_focused},
+                shape(primary ? accentPressed : controlFocus, 11, accent, 2));
         background.addState(new int[]{android.R.attr.state_selected}, shape(selected, 11, selectedOutline));
         background.addState(new int[]{}, primary
-                ? gradient(new int[]{accentPressed, accent, context.getColor(R.color.app_accent_shadow)}, 11, accentPressed)
+                ? gradient(new int[]{context.getColor(R.color.app_action_highlight), context.getColor(R.color.app_action_shadow)},
+                        11, accentPressed)
                 : glass(11));
         view.setBackground(background);
+        int actionText = primary ? onAccent : text;
         view.setTextColor(new ColorStateList(new int[][]{
                 {-android.R.attr.state_enabled}, {android.R.attr.state_pressed},
                 {android.R.attr.state_focused}, {android.R.attr.state_selected}, {}},
-                new int[]{disabled, onAccent, onAccent, accent, primary ? onAccent : text}));
+                new int[]{disabled, actionText, actionText, accent, actionText}));
         view.setOnClickListener(ignored -> action.run());
         return view;
     }
