@@ -46,15 +46,15 @@ final class ChannelPanel {
         this.ui = ui;
         this.requests = requests;
         layout = ui.column();
-        layout.setBackground(ui.shape(Ui.LOW, 14, Ui.LINE));
+        layout.setBackground(ui.glass(14));
         ui.pad(layout, 14, 10);
-        title = ui.text("Channel preview", 18, Ui.TEXT, true);
+        title = ui.text("Channel preview", 18, ui.text, true);
         title.setMaxLines(2);
         layout.addView(title, ui.size(-1, -2));
         ui.gap(layout, 5);
         screen = new FrameLayout(activity);
-        screen.setBackgroundColor(0xff111322);
-        status = ui.text("", 13, Ui.MUTED, false);
+        screen.setBackgroundColor(activity.getColor(R.color.app_video_placeholder));
+        status = ui.text("", 13, ui.muted, false);
         status.setGravity(Gravity.CENTER);
         screen.addView(status, new FrameLayout.LayoutParams(-1, -1));
         layout.addView(screen, ui.size(-1, 105));
@@ -64,7 +64,7 @@ final class ChannelPanel {
         preview.setEnabled(false);
         layout.addView(preview, ui.size(-1, -2));
         ui.gap(layout, 6);
-        layout.addView(ui.text("Programme guide", 15, Ui.TEXT, true), ui.size(-1, -2));
+        layout.addView(ui.text("Programme guide", 15, ui.text, true), ui.size(-1, -2));
         ScrollView scroll = new ScrollView(activity);
         guide = ui.column();
         scroll.addView(guide);
@@ -120,7 +120,7 @@ final class ChannelPanel {
 
     private void message(String text) {
         guide.removeAllViews();
-        guide.addView(ui.text(text, 13, Ui.MUTED, false));
+        guide.addView(ui.text(text, 13, ui.muted, false));
     }
 
     private void showGuide(List<PlaylistClient.Program> programs) {
@@ -131,7 +131,7 @@ final class ChannelPanel {
         guide.removeAllViews();
         for (PlaylistClient.Program program : programs) {
             String label = program.time().isEmpty() ? program.title() : program.time() + "  " + program.title();
-            TextView row = ui.text(label, 13, Ui.TEXT, false);
+            TextView row = ui.text(label, 13, ui.text, false);
             ui.pad(row, 0, 4);
             guide.addView(row, ui.size(-1, -2));
         }

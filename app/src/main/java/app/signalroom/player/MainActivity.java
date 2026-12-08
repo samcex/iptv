@@ -157,7 +157,7 @@ public final class MainActivity extends Activity {
         defaultAction = null;
         LinearLayout shell = wide ? ui.row() : ui.column();
         shell.setGravity(Gravity.TOP);
-        shell.setBackgroundColor(Ui.BG);
+        shell.setBackground(ui.backdrop());
         setContentView(shell);
         if (wide) shell.addView(sidebar(), ui.size(226, -1));
         LinearLayout content = ui.column();
@@ -193,7 +193,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout sidebar() {
         LinearLayout rail = ui.column();
-        rail.setBackgroundColor(Ui.LOW);
+        rail.setBackground(ui.shape(ui.rail, 0, ui.outline));
         rail.setPadding(ui.dp(24), ui.dp(28), ui.dp(22), ui.dp(24));
         rail.addView(wordmark(), ui.size(-1, -2));
         ui.gap(rail, 38);
@@ -206,7 +206,9 @@ public final class MainActivity extends Activity {
     }
 
     private TextView wordmark() {
-        TextView brand = ui.text("▂▅▃  Signalroom", wide ? 23 : 22, Ui.TEXT, true);
+        TextView brand = ui.text("Signalroom", wide ? 23 : 22, ui.text, true);
+        brand.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.signal_mark, 0, 0, 0);
+        brand.setCompoundDrawablePadding(ui.dp(7));
         brand.setSingleLine();
         return brand;
     }
@@ -236,7 +238,7 @@ public final class MainActivity extends Activity {
 
     private void addEmptyLibrary(LinearLayout content) {
         if (tv) {
-            TextView address = ui.text(getString(R.string.pair_mac, store.uploadAddress()), 20, Ui.ACCENT, true);
+            TextView address = ui.text(getString(R.string.pair_mac, store.uploadAddress()), 20, ui.accent, true);
             content.addView(address, ui.size(-1, -2));
             ui.gap(content, 12);
         }
@@ -247,28 +249,29 @@ public final class MainActivity extends Activity {
         scroll.addView(inside);
         content.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout card = ui.column();
-        card.setBackground(ui.gradient(0xff30264A, 0xff1B2136, 24));
+        card.setBackground(ui.gradient(new int[]{getColor(R.color.app_welcome_start),
+                getColor(R.color.app_welcome_mid), getColor(R.color.app_welcome_end)}, 24, ui.glassRim));
         ui.pad(card, wide ? 38 : 23, wide ? 33 : 25);
         inside.addView(card, ui.size(-1, -2));
         card.addView(ui.label("IPTV PLAYER"), ui.size(-1, -2));
         ui.gap(card, 13);
-        card.addView(ui.text("Your channels.\nOne place.", wide ? 48 : 34, Ui.TEXT, true), ui.size(-1, -2));
+        card.addView(ui.text("Your channels.\nOne place.", wide ? 48 : 34, ui.text, true), ui.size(-1, -2));
         ui.gap(card, 13);
-        TextView description = ui.text("Add an M3U playlist or sign in with Xtream Codes to start watching.", 16, Ui.MUTED, false);
+        TextView description = ui.text("Add an M3U playlist or sign in with Xtream Codes to start watching.", 16, ui.muted, false);
         description.setLineSpacing(ui.dp(4), 1);
         card.addView(description, ui.size(-1, -2));
         ui.gap(card, 24);
         defaultAction = ui.button("Add playlist   +", true, this::chooseSourceType);
         card.addView(defaultAction, ui.size(wide ? 175 : -1, -2));
         ui.gap(inside, 14);
-        TextView formats = ui.text("M3U link  ·  M3U file  ·  Xtream Codes", 13, Ui.MUTED, false);
+        TextView formats = ui.text("M3U link  ·  M3U file  ·  Xtream Codes", 13, ui.muted, false);
         formats.setGravity(Gravity.CENTER);
         inside.addView(formats, ui.size(-1, -2));
     }
 
     private void renderLibrary(LinearLayout content, int generation, int position) {
         LinearLayout heading = ui.row();
-        TextView title = ui.text(show == null ? tab.title : Catalog.displayLabel(show.title()), wide ? 37 : 31, Ui.TEXT, true);
+        TextView title = ui.text(show == null ? tab.title : Catalog.displayLabel(show.title()), wide ? 37 : 31, ui.text, true);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
@@ -279,7 +282,7 @@ public final class MainActivity extends Activity {
         content.addView(heading, ui.size(-1, -2));
         ui.gap(content, 6);
         if (wide && show == null && tab != Tab.LIVE) {
-            content.addView(ui.text(tab.description, 15, Ui.MUTED, false), ui.size(-1, -2));
+            content.addView(ui.text(tab.description, 15, ui.muted, false), ui.size(-1, -2));
         }
         ui.gap(content, wide ? 15 : 7);
         if (show == null) content.addView(toolsRow(), ui.size(-1, -2));
@@ -323,7 +326,7 @@ public final class MainActivity extends Activity {
                 : new EpisodeRows(seasonEpisodes());
         boolean showMatchesFirst = searchOpen && !query.isEmpty() && position <= 0;
         if (content.getChildCount() == 0) {
-            content.addView(ui.text("Loading titles…", 16, Ui.MUTED, false), ui.size(-1, -2));
+            content.addView(ui.text("Loading titles…", 16, ui.muted, false), ui.size(-1, -2));
         }
         work.execute(() -> {
             try {
@@ -358,7 +361,7 @@ public final class MainActivity extends Activity {
                     clearChannelPanel();
                     content.removeAllViews();
                     list = null;
-                    content.addView(ui.text(safeError(error), 16, Ui.MUTED, false), ui.size(-1, -2));
+                    content.addView(ui.text(safeError(error), 16, ui.muted, false), ui.size(-1, -2));
                 });
             }
         });
@@ -395,9 +398,9 @@ public final class MainActivity extends Activity {
             if (!query.isEmpty()) message = "No titles match your search.";
             else if (tab == Tab.FAVORITES) message = "Open a title’s options to add it to Favorites.";
             else message = "This playlist has no " + tab.title.toLowerCase(Locale.ROOT) + " entries.";
-            TextView empty = ui.text(message, 16, Ui.MUTED, false);
+            TextView empty = ui.text(message, 16, ui.muted, false);
             ui.pad(empty, 16, 20);
-            empty.setBackground(ui.shape(Ui.LOW, 14, Ui.LINE));
+            empty.setBackground(ui.glass(14));
             content.addView(empty, ui.size(-1, -2));
             return;
         }
@@ -418,8 +421,8 @@ public final class MainActivity extends Activity {
         }
         list.setId(resultListId);
         if (tv) list.setFocusableInTouchMode(true);
-        list.setSelector(ui.shape(posters ? 0x29C4B8FF : 0xff363050, 12, Ui.ACCENT));
-        list.setDrawSelectorOnTop(posters);
+        list.setSelector(ui.rowSelector());
+        list.setDrawSelectorOnTop(true);
         list.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         list.setClipToPadding(false);
         list.setPadding(0, 0, 0, ui.dp(6));
@@ -624,11 +627,11 @@ public final class MainActivity extends Activity {
             super(MainActivity.this);
             setOrientation(VERTICAL);
             ui.pad(this, 7, 7);
-            setBackground(ui.shape(0xff22263b, 12, Ui.LINE));
+            setBackground(ui.glass(12));
             FrameLayout cover = new FrameLayout(MainActivity.this);
-            cover.setBackground(ui.shape(0xff302B46, 9, 0xff463C63));
+            cover.setBackground(ui.shape(ui.selected, 9, ui.selectedOutline));
             cover.setClipToOutline(true);
-            placeholder = ui.text("", 30, Ui.ACCENT, true);
+            placeholder = ui.text("", 30, ui.accent, true);
             placeholder.setGravity(Gravity.CENTER);
             cover.addView(placeholder, new FrameLayout.LayoutParams(-1, -1));
             image = new ImageView(MainActivity.this);
@@ -637,11 +640,11 @@ public final class MainActivity extends Activity {
             cover.addView(image, new FrameLayout.LayoutParams(-1, -1));
             addView(cover, ui.size(-1, wide ? 156 : 140));
             ui.gap(this, 5);
-            title = ui.text("", 14, Ui.TEXT, true);
+            title = ui.text("", 14, ui.text, true);
             title.setLines(2);
             title.setEllipsize(TextUtils.TruncateAt.END);
             addView(title, ui.size(-1, -2));
-            category = ui.text("", 11, Ui.MUTED, false);
+            category = ui.text("", 11, ui.muted, false);
             category.setSingleLine(true);
             category.setEllipsize(TextUtils.TruncateAt.END);
             addView(category, ui.size(-1, -2));
@@ -668,22 +671,22 @@ public final class MainActivity extends Activity {
             setGravity(Gravity.CENTER_VERTICAL);
             setMinimumHeight(ui.dp(wide ? 64 : 58));
             ui.pad(this, 10, 6);
-            setBackground(ui.shape(0x781B2034, 12, 0x9930374E));
-            tile = ui.text("", 13, Ui.ACCENT, true);
+            setBackground(ui.glass(12));
+            tile = ui.text("", 13, ui.accent, true);
             tile.setGravity(Gravity.CENTER);
-            tile.setBackground(ui.shape(0xff302B46, 9, 0xff463C63));
+            tile.setBackground(ui.shape(ui.selected, 9, ui.selectedOutline));
             addView(tile, ui.size(wide ? 47 : 39, 36));
             LinearLayout labels = ui.column();
             labels.setPadding(ui.dp(12), 0, ui.dp(5), 0);
-            name = ui.text("", 16, Ui.TEXT, true);
-            category = ui.text("", 12, Ui.MUTED, false);
+            name = ui.text("", 16, ui.text, true);
+            category = ui.text("", 12, ui.muted, false);
             for (TextView text : new TextView[]{name, category}) {
                 text.setSingleLine();
                 text.setEllipsize(TextUtils.TruncateAt.END);
                 labels.addView(text, ui.size(-1, -2));
             }
             addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-            star = ui.text("", 19, Ui.ACCENT, true);
+            star = ui.text("", 19, ui.accent, true);
             star.setGravity(Gravity.CENTER);
             addView(star, ui.size(27, -2));
         }
@@ -988,24 +991,24 @@ public final class MainActivity extends Activity {
         String url = Uri.parse(BuildConfig.PAIRING_SITE).buildUpon().appendQueryParameter("mac", mac).build().toString();
         LinearLayout panel = ui.column();
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView instructions = ui.text(getString(R.string.pair_instructions), 16, Ui.TEXT, false);
+        TextView instructions = ui.text(getString(R.string.pair_instructions), 16, ui.text, false);
         instructions.setGravity(Gravity.CENTER);
         panel.addView(instructions, ui.size(-1, -2));
         ui.gap(panel, 10);
         addPairingQr(panel, url);
-        TextView site = ui.text(BuildConfig.PAIRING_SITE, 15, Ui.TEXT, true);
+        TextView site = ui.text(BuildConfig.PAIRING_SITE, 15, ui.text, true);
         site.setGravity(Gravity.CENTER);
         panel.addView(site, ui.size(-1, -2));
         ui.gap(panel, 12);
-        TextView address = ui.text(getString(R.string.pair_mac, mac), 19, Ui.TEXT, true);
+        TextView address = ui.text(getString(R.string.pair_mac, mac), 19, ui.text, true);
         address.setGravity(Gravity.CENTER);
         panel.addView(address, ui.size(-1, -2));
         ui.gap(panel, 4);
-        TextView code = ui.text(getString(R.string.pair_code_description, session.code()), 20, Ui.ACCENT, true);
+        TextView code = ui.text(getString(R.string.pair_code_description, session.code()), 20, ui.accent, true);
         code.setGravity(Gravity.CENTER);
         panel.addView(code, ui.size(-1, -2));
         ui.gap(panel, 10);
-        pairingStatus = ui.text(getString(R.string.pair_waiting), 14, Ui.MUTED, false);
+        pairingStatus = ui.text(getString(R.string.pair_waiting), 14, ui.muted, false);
         pairingStatus.setGravity(Gravity.CENTER);
         panel.addView(pairingStatus, ui.size(-1, -2));
         ScrollView scroll = new ScrollView(this);
@@ -1260,7 +1263,7 @@ public final class MainActivity extends Activity {
                 .setView(detailScroll(body)).setPositiveButton("Play", (ignored, which) -> open(item, queue))
                 .setNegativeButton("Back", null).create();
         if (provider.xtream()) {
-            details.addView(ui.text("Loading details…", 14, Ui.MUTED, false));
+            details.addView(ui.text("Loading details…", 14, ui.muted, false));
             Future<?> request = detailsWork.submit(() -> {
                 PlaylistClient.Details result;
                 try {
@@ -1299,7 +1302,7 @@ public final class MainActivity extends Activity {
             body.addView(image, ui.size(-1, 148));
             artwork.bind(image, entry.artwork());
         }
-        body.addView(ui.text(Catalog.displayLabel(entry.group()), 14, Ui.MUTED, false), ui.size(-1, -2));
+        body.addView(ui.text(Catalog.displayLabel(entry.group()), 14, ui.muted, false), ui.size(-1, -2));
         ui.gap(body, 8);
         return body;
     }
@@ -1313,13 +1316,13 @@ public final class MainActivity extends Activity {
     private void addDetails(LinearLayout container, PlaylistClient.Details details) {
         container.removeAllViews();
         if (details.equals(PlaylistClient.Details.EMPTY)) {
-            container.addView(ui.text("No additional details from this provider.", 14, Ui.MUTED, false));
+            container.addView(ui.text("No additional details from this provider.", 14, ui.muted, false));
             return;
         }
         for (String field : new String[]{details.genre(), details.year(), details.rating(),
                 details.description(), details.cast()}) {
             if (field.isEmpty()) continue;
-            TextView line = ui.text(field, 15, Ui.TEXT, false);
+            TextView line = ui.text(field, 15, ui.text, false);
             ui.pad(line, 0, 4);
             container.addView(line, ui.size(-1, -2));
         }
@@ -1475,7 +1478,7 @@ public final class MainActivity extends Activity {
         LinearLayout progress = ui.row();
         ui.pad(progress, 23, 22);
         progress.addView(new ProgressBar(this), ui.size(37, 37));
-        TextView text = ui.text(message, 17, Ui.TEXT, true);
+        TextView text = ui.text(message, 17, ui.text, true);
         text.setPadding(ui.dp(15), 0, 0, 0);
         progress.addView(text);
         AlertDialog dialog = new AlertDialog.Builder(this).setView(progress).setCancelable(false).show();
@@ -1527,8 +1530,8 @@ public final class MainActivity extends Activity {
         field.setHint(hint);
         field.setTextSize(16);
         field.setMinHeight(ui.dp(56));
-        field.setTextColor(Ui.TEXT);
-        field.setHintTextColor(Ui.MUTED);
+        field.setTextColor(ui.text);
+        field.setHintTextColor(ui.muted);
         return field;
     }
 

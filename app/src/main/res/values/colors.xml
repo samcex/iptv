@@ -1,0 +1,28 @@
+<resources>
+    <color name="app_background">#101719</color>
+    <color name="app_backdrop_teal">#2B5F57</color>
+    <color name="app_backdrop_blue">#283E57</color>
+    <color name="app_rail">#B0182427</color>
+    <color name="app_surface">#D0223035</color>
+    <color name="app_surface_highlight">#C8445559</color>
+    <color name="app_surface_shadow">#BD1D292E</color>
+    <color name="app_dialog">#E626363A</color>
+    <color name="app_outline">#64828C93</color>
+    <color name="app_glass_rim">#859CBAB9</color>
+    <color name="app_text">#F1F6F7</color>
+    <color name="app_text_muted">#B6C5C9</color>
+    <color name="app_text_disabled">#9AA9AD</color>
+    <color name="app_accent">#72E9CE</color>
+    <color name="app_accent_pressed">#B5F8E7</color>
+    <color name="app_accent_shadow">#4ACCAC</color>
+    <color name="app_on_accent">#102520</color>
+    <color name="app_selected">#CE294F48</color>
+    <color name="app_selected_outline">#A477BDAD</color>
+    <color name="app_focus_overlay">#2372E9CE</color>
+    <color name="app_welcome_start">#D14B6D68</color>
+    <color name="app_welcome_mid">#CB2B4346</color>
+    <color name="app_welcome_end">#DD202C33</color>
+    <color name="app_video_placeholder">#CA0B1519</color>
+    <color name="app_player_overlay_start">#EA2F4549</color>
+    <color name="app_player_overlay_end">#CF19282C</color>
+</resources>

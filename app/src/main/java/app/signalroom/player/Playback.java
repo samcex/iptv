@@ -21,6 +21,7 @@ import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.DefaultTimeBar;
 import androidx.media3.ui.PlayerView;
 
 import java.util.HashMap;
@@ -62,7 +63,8 @@ final class Playback {
         if (error != null) root.removeView(error);
         previousButton = nextButton = null;
         header = ui.column();
-        header.setBackground(ui.gradient(0xee141624, 0x9e171A2B, 13));
+        header.setBackground(ui.gradient(new int[]{activity.getColor(R.color.app_player_overlay_start),
+                activity.getColor(R.color.app_player_overlay_end)}, 13, ui.outline));
         ui.pad(header, 12, 9);
         LinearLayout actions = ui.row();
         TextView back = ui.button("‹ Back", false, close);
@@ -85,11 +87,11 @@ final class Playback {
         }
         header.addView(actions, ui.size(-1, -2));
         ui.gap(header, 5);
-        TextView title = ui.text(Catalog.displayLabel(entry.title()), 20, Ui.TEXT, true);
+        TextView title = ui.text(Catalog.displayLabel(entry.title()), 20, ui.text, true);
         title.setMaxLines(2);
         header.addView(title, ui.size(-1, -2));
         String label = entry.kind() == Catalog.Kind.LIVE ? "Channel " + entry.number() + "  ·  " : "";
-        TextView details = ui.text(label + Catalog.displayLabel(entry.group()), 13, Ui.MUTED, false);
+        TextView details = ui.text(label + Catalog.displayLabel(entry.group()), 13, ui.muted, false);
         details.setMaxLines(1);
         header.addView(details, ui.size(-1, -2));
         FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
@@ -97,11 +99,11 @@ final class Playback {
         root.addView(header, top);
 
         error = ui.column();
-        error.setBackground(ui.shape(Ui.LOW, 16, Ui.LINE));
+        error.setBackground(ui.glass(16));
         ui.pad(error, 19, 16);
-        error.addView(ui.text("Could not play this stream", 18, Ui.TEXT, true));
+        error.addView(ui.text("Could not play this stream", 18, ui.text, true));
         ui.gap(error, 7);
-        error.addView(ui.text("Check the stream or try again.", 14, Ui.MUTED, false));
+        error.addView(ui.text("Check the stream or try again.", 14, ui.muted, false));
         ui.gap(error, 12);
         TextView retry = ui.button("Retry", true, () -> {
             usingTransportStream = false;
@@ -127,6 +129,14 @@ final class Playback {
         view.setControllerAutoShow(true);
         view.setControllerShowTimeoutMs(5000);
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER);
+        View progress = view.findViewById(androidx.media3.ui.R.id.exo_progress);
+        if (progress instanceof DefaultTimeBar) {
+            DefaultTimeBar timeBar = (DefaultTimeBar) progress;
+            timeBar.setPlayedColor(ui.accent);
+            timeBar.setScrubberColor(ui.accent);
+            timeBar.setBufferedColor(ui.muted);
+            timeBar.setUnplayedColor(ui.outline);
+        }
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         loading = new ProgressBar(activity);
         root.addView(loading, new FrameLayout.LayoutParams(ui.dp(42), ui.dp(42), Gravity.CENTER));

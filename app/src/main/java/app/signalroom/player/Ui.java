@@ -13,19 +13,33 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 final class Ui {
-    static final int BG = 0xff101420;
-    static final int SURFACE = 0xff1B2034;
-    static final int LOW = 0xff151A2A;
-    static final int LINE = 0xff30374E;
-    static final int TEXT = 0xffF5F2FF;
-    static final int MUTED = 0xffB4BDD7;
-    static final int ACCENT = 0xffC4B8FF;
-    static final int DARK = 0xff17132B;
-    static final int GREEN = 0xffA4F1CA;
-
+    final int background, rail, surface, outline, glassRim;
+    final int text, muted, disabled, accent, accentPressed, onAccent;
+    final int selected, selectedOutline, focusOverlay;
     private final Context context;
 
-    Ui(Context context) { this.context = context; }
+    Ui(Context context) {
+        this.context = context;
+        background = context.getColor(R.color.app_background);
+        rail = context.getColor(R.color.app_rail);
+        surface = context.getColor(R.color.app_surface);
+        outline = context.getColor(R.color.app_outline);
+        glassRim = context.getColor(R.color.app_glass_rim);
+        text = context.getColor(R.color.app_text);
+        muted = context.getColor(R.color.app_text_muted);
+        disabled = context.getColor(R.color.app_text_disabled);
+        accent = context.getColor(R.color.app_accent);
+        accentPressed = context.getColor(R.color.app_accent_pressed);
+        onAccent = context.getColor(R.color.app_on_accent);
+        selected = context.getColor(R.color.app_selected);
+        selectedOutline = context.getColor(R.color.app_selected_outline);
+        focusOverlay = context.getColor(R.color.app_focus_overlay);
+    }
+
+    GlassBackdrop backdrop() {
+        return new GlassBackdrop(background, context.getColor(R.color.app_backdrop_teal),
+                context.getColor(R.color.app_backdrop_blue));
+    }
 
     int dp(float value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }
 
@@ -41,7 +55,7 @@ final class Ui {
     }
 
     TextView label(String value) {
-        TextView text = text(value, 11, ACCENT, true);
+        TextView text = text(value, 11, accent, true);
         text.setLetterSpacing(.13f);
         return text;
     }
@@ -72,41 +86,59 @@ final class Ui {
     }
 
     TextView button(String title, boolean primary, Runnable action) {
-        TextView view = text(title, 14, primary ? DARK : TEXT, true);
+        TextView view = text(title, 14, primary ? onAccent : text, true);
         pad(view, 13, 9);
         view.setGravity(Gravity.CENTER);
         view.setMinHeight(dp(46));
         view.setFocusable(true);
         view.setClickable(true);
-        view.setBackground(states(primary ? ACCENT : SURFACE, primary ? TEXT : ACCENT, 12));
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{-android.R.attr.state_enabled}, shape(rail, 11, outline));
+        background.addState(new int[]{android.R.attr.state_pressed}, shape(accentPressed, 11, accentPressed));
+        background.addState(new int[]{android.R.attr.state_focused}, shape(primary ? accentPressed : accent, 11, accentPressed));
+        background.addState(new int[]{android.R.attr.state_selected}, shape(selected, 11, selectedOutline));
+        background.addState(new int[]{}, primary
+                ? gradient(new int[]{accentPressed, accent, context.getColor(R.color.app_accent_shadow)}, 11, accentPressed)
+                : glass(11));
+        view.setBackground(background);
         view.setTextColor(new ColorStateList(new int[][]{
-                {android.R.attr.state_focused}, {android.R.attr.state_pressed}, {}},
-                new int[]{DARK, DARK, primary ? DARK : TEXT}));
+                {-android.R.attr.state_enabled}, {android.R.attr.state_pressed},
+                {android.R.attr.state_focused}, {android.R.attr.state_selected}, {}},
+                new int[]{disabled, onAccent, onAccent, accent, primary ? onAccent : text}));
         view.setOnClickListener(ignored -> action.run());
         return view;
     }
 
-    StateListDrawable states(int normal, int focused, int radius) {
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[]{android.R.attr.state_focused}, shape(focused, radius, ACCENT));
-        states.addState(new int[]{android.R.attr.state_pressed}, shape(focused, radius, ACCENT));
-        states.addState(new int[]{android.R.attr.state_selected}, shape(0xff363050, radius, 0xff8478B8));
-        states.addState(new int[]{}, shape(normal, radius, normal == Color.TRANSPARENT ? normal : LINE));
-        return states;
+    StateListDrawable rowSelector() {
+        StateListDrawable selector = new StateListDrawable();
+        selector.addState(new int[]{android.R.attr.state_pressed}, shape(focusOverlay, 12, accent, 2));
+        selector.addState(new int[]{android.R.attr.state_focused}, shape(focusOverlay, 12, accent, 2));
+        selector.addState(new int[]{android.R.attr.state_selected}, shape(focusOverlay, 12, accent, 2));
+        selector.addState(new int[]{}, shape(Color.TRANSPARENT, 12, Color.TRANSPARENT));
+        return selector;
     }
 
     GradientDrawable shape(int fill, int radius, int stroke) {
+        return shape(fill, radius, stroke, 1);
+    }
+
+    private GradientDrawable shape(int fill, int radius, int stroke, int strokeWidth) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(fill);
         drawable.setCornerRadius(dp(radius));
-        drawable.setStroke(dp(1), stroke);
+        drawable.setStroke(dp(strokeWidth), stroke);
         return drawable;
     }
 
-    GradientDrawable gradient(int start, int end, int radius) {
-        GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{start, end});
+    GradientDrawable glass(int radius) {
+        return gradient(new int[]{context.getColor(R.color.app_surface_highlight), surface,
+                context.getColor(R.color.app_surface_shadow)}, radius, outline);
+    }
+
+    GradientDrawable gradient(int[] colors, int radius, int rim) {
+        GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
         drawable.setCornerRadius(dp(radius));
+        drawable.setStroke(dp(1), rim);
         return drawable;
     }
 }

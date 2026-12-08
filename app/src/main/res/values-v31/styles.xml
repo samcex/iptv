@@ -1,0 +1,5 @@
+<resources>
+    <style name="AppDialog" parent="AppDialogBase">
+        <item name="android:windowBackgroundBlurRadius">28dp</item>
+    </style>
+</resources>
