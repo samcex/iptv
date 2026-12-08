@@ -17,6 +17,8 @@ final class Catalog {
     private static final Pattern ATTRIBUTE = Pattern.compile("([\\w-]+)=(?:\"([^\"]*)\"|'([^']*)'|([^\\s,]+))");
     private static final Pattern VOD_PATH = Pattern.compile("^/(?:[^/]+/)*(movie|series)/[^/]+/[^/]+/[^/]+$", Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern ACCOUT_TYPO = Pattern.compile("\\bAccout\\b");
+
     enum Kind {
         LIVE("Live TV"), MOVIE("Movies"), SERIES("Series"), EPISODE("Episodes");
 
@@ -130,6 +132,10 @@ final class Catalog {
             low = (low << 8) | (bytes[i + 8] & 0xffL);
         }
         return new UUID(high, low).toString();
+    }
+
+    static String displayLabel(String label) {
+        return label.contains("Accout") ? ACCOUT_TYPO.matcher(label).replaceAll("Account") : label;
     }
 
     static String first(String... values) {

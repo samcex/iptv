@@ -16,6 +16,12 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public class CatalogTest {
+    @Test public void correctsAccoutAsAStandaloneWordInDisplayedLabels() {
+        assertEquals("Account Information", Catalog.displayLabel("Accout Information"));
+        assertEquals("AccoutTV", Catalog.displayLabel("AccoutTV"));
+        assertEquals("Account Information", Catalog.displayLabel("Account Information"));
+    }
+
     @Test public void handlesRelativeUrlsQuotedGroupsAndHeaders() throws IOException {
         String playlist = "\ufeff#EXTM3U\r\n"
                 + "#EXTINF:-1 group-title=\"News, Local\" tvg-name=\"Fallback\",Metro, Live\r\n"

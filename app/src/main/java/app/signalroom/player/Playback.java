@@ -85,11 +85,11 @@ final class Playback {
         }
         header.addView(actions, ui.size(-1, -2));
         ui.gap(header, 5);
-        TextView title = ui.text(entry.title(), 20, Ui.TEXT, true);
+        TextView title = ui.text(Catalog.displayLabel(entry.title()), 20, Ui.TEXT, true);
         title.setMaxLines(2);
         header.addView(title, ui.size(-1, -2));
         String label = entry.kind() == Catalog.Kind.LIVE ? "Channel " + entry.number() + "  ·  " : "";
-        TextView details = ui.text(label + entry.group(), 13, Ui.MUTED, false);
+        TextView details = ui.text(label + Catalog.displayLabel(entry.group()), 13, Ui.MUTED, false);
         details.setMaxLines(1);
         header.addView(details, ui.size(-1, -2));
         FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);

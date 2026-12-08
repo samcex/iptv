@@ -248,7 +248,7 @@ public final class MainActivity extends Activity {
 
     private void renderLibrary(LinearLayout content, int generation, int position) {
         LinearLayout heading = ui.row();
-        TextView title = ui.text(show == null ? tab.title : show.title(), wide ? 37 : 31, Ui.TEXT, true);
+        TextView title = ui.text(show == null ? tab.title : Catalog.displayLabel(show.title()), wide ? 37 : 31, Ui.TEXT, true);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
@@ -343,7 +343,7 @@ public final class MainActivity extends Activity {
         String results = counting ? getString(R.string.search_matches)
                 : getResources().getQuantityString(R.plurals.catalog_items, count, count);
         if (!query.isEmpty()) results += "  ·  “" + query + "”";
-        if (group != null) results += "  ·  " + group + (isLocked(group) ? "  ·  Locked" : "");
+        if (group != null) results += "  ·  " + Catalog.displayLabel(group) + (isLocked(group) ? "  ·  Locked" : "");
         return results;
     }
 
@@ -535,8 +535,8 @@ public final class MainActivity extends Activity {
             boolean hidden = isLocked(entry.group()) && show == null;
             String monogram = entry.title().substring(0, entry.title().offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
             tile.setText(entry.number() > 0 ? String.format(Locale.ROOT, "%02d", entry.number()) : hidden ? "—" : monogram);
-            name.setText(hidden ? "Locked title" : entry.title());
-            category.setText(entry.group());
+            name.setText(hidden ? "Locked title" : Catalog.displayLabel(entry.title()));
+            category.setText(Catalog.displayLabel(entry.group()));
             star.setText(favorites.contains(entry.id()) && !hidden ? "★" : "›");
         }
     }
@@ -553,7 +553,7 @@ public final class MainActivity extends Activity {
         choices[0] = "All categories";
         for (int i = 0; i < groups.size(); i++) {
             String category = groups.get(i);
-            choices[i + 1] = category + (isLocked(category) ? "  ·  Locked" : "");
+            choices[i + 1] = Catalog.displayLabel(category) + (isLocked(category) ? "  ·  Locked" : "");
         }
         new AlertDialog.Builder(this).setTitle("Categories")
                 .setSingleChoiceItems(choices, group == null ? 0 : groups.indexOf(group) + 1, (dialog, which) -> {
@@ -670,9 +670,10 @@ public final class MainActivity extends Activity {
         options.add(isShow ? "View episodes" : "Play");
         if (!episode) {
             options.add(starred ? "Remove favorite" : "Add to favorites");
-            options.add((locked.contains(entry.group()) ? "Unlock " : "Lock ") + entry.group());
+            int categoryAction = locked.contains(entry.group()) ? R.string.unlock_category : R.string.lock_category;
+            options.add(getString(categoryAction, Catalog.displayLabel(entry.group())));
         }
-        new AlertDialog.Builder(this).setTitle(entry.title())
+        new AlertDialog.Builder(this).setTitle(Catalog.displayLabel(entry.title()))
                 .setItems(options.toArray(new String[0]), (dialog, which) -> {
                     if (which == 0) open(item, queue);
                     if (which == 1) {
