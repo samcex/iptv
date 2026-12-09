@@ -3,6 +3,7 @@ package app.signalroom.player;
 import android.app.Activity;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -22,6 +23,7 @@ import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.DefaultTimeBar;
+import androidx.media3.ui.PlayerControlView;
 import androidx.media3.ui.PlayerView;
 
 import java.util.HashMap;
@@ -30,6 +32,8 @@ import java.util.Map;
 @UnstableApi
 final class Playback {
     interface Favorite { boolean toggle(); }
+
+    private static final int CONTROLS_TIMEOUT_MS = 4000;
 
     private final Activity activity;
     private final Ui ui;
@@ -42,6 +46,7 @@ final class Playback {
     private Catalog.Entry entry;
     private boolean xtreamLive, usingTransportStream, wantPlay;
     private long position;
+    private int revealKey = KeyEvent.KEYCODE_UNKNOWN;
 
     Playback(Activity activity, Ui ui) {
         this.activity = activity;
@@ -57,6 +62,7 @@ final class Playback {
         usingTransportStream = false;
         wantPlay = true;
         position = C.TIME_UNSET;
+        revealKey = KeyEvent.KEYCODE_UNKNOWN;
 
         if (view == null) createView();
         if (header != null) root.removeView(header);
@@ -127,15 +133,20 @@ final class Playback {
         view = new PlayerView(activity);
         view.setKeepScreenOn(true);
         view.setControllerAutoShow(true);
-        view.setControllerShowTimeoutMs(5000);
+        view.setControllerShowTimeoutMs(CONTROLS_TIMEOUT_MS);
+        View controls = view.findViewById(androidx.media3.ui.R.id.exo_controller);
+        if (controls instanceof PlayerControlView) {
+            // Hide the whole overlay at once, including the progress strip.
+            ((PlayerControlView) controls).setAnimationEnabled(false);
+        }
         view.setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER);
         View progress = view.findViewById(androidx.media3.ui.R.id.exo_progress);
         if (progress instanceof DefaultTimeBar) {
             DefaultTimeBar timeBar = (DefaultTimeBar) progress;
-            timeBar.setPlayedColor(ui.accent);
-            timeBar.setScrubberColor(ui.accent);
-            timeBar.setBufferedColor(ui.muted);
-            timeBar.setUnplayedColor(ui.outline);
+            timeBar.setPlayedColor(activity.getColor(R.color.app_player_progress));
+            timeBar.setScrubberColor(activity.getColor(R.color.app_player_progress));
+            timeBar.setBufferedColor(activity.getColor(R.color.app_player_buffered));
+            timeBar.setUnplayedColor(activity.getColor(R.color.app_player_unplayed));
         }
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         loading = new ProgressBar(activity);
@@ -144,6 +155,35 @@ final class Playback {
             if (header != null) header.setVisibility(visibility);
         });
         activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    void onTouchDown() {
+        if (view.isControllerFullyVisible()) view.showController();
+    }
+
+    boolean handleNavigationKey(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (key == revealKey && key != KeyEvent.KEYCODE_UNKNOWN) {
+            if (event.getAction() == KeyEvent.ACTION_UP) revealKey = KeyEvent.KEYCODE_UNKNOWN;
+            return true;
+        }
+        if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+        switch (key) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_MENU:
+                boolean reveal = !view.isControllerFullyVisible();
+                view.showController();
+                if (reveal) revealKey = key;
+                return reveal;
+            default:
+                return false;
+        }
     }
 
     void setNavigation(boolean previous, boolean next) {
@@ -175,6 +215,10 @@ final class Playback {
             player.addListener(new Player.Listener() {
                 @Override public void onPlaybackStateChanged(int state) {
                     loading.setVisibility(state == Player.STATE_BUFFERING ? View.VISIBLE : View.GONE);
+                }
+
+                @Override public void onIsPlayingChanged(boolean isPlaying) {
+                    if (isPlaying && view.isControllerFullyVisible()) view.showController();
                 }
 
                 @Override public void onPlayerError(PlaybackException failure) {
@@ -223,6 +267,7 @@ final class Playback {
     }
 
     void close() {
+        revealKey = KeyEvent.KEYCODE_UNKNOWN;
         releasePlayer();
         view = null;
         root = null;

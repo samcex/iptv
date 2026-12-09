@@ -4,6 +4,8 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.util.TypedValue;
@@ -36,7 +38,8 @@ final class Ui {
         focusOverlay = context.getColor(R.color.app_focus_overlay);
     }
 
-    GlassBackdrop backdrop() {
+    Drawable backdrop() {
+        if (background == Color.BLACK) return new ColorDrawable(background);
         return new GlassBackdrop(background, context.getColor(R.color.app_backdrop_upper),
                 context.getColor(R.color.app_backdrop_lower));
     }

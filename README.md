@@ -7,10 +7,14 @@ SamPlay is a native, bring-your-own-playlist Android application. The same APK i
 1. Open **Add playlist**. Enter an M3U URL, pick an M3U file, or enter the server address, username, and password supplied by your Xtream provider.
 2. Browse Live TV, Movies, or Series. Use Categories, Search, or Sort to narrow the list. Matching channel and title names appear as you type. Movies and series show provider artwork when available. Open a movie for its details or choose a season in an Xtream series. If you upgraded from an older version, refresh your playlist to retrieve artwork.
 3. Long-press a title on a phone or hold OK on a TV remote to open its options. The options include adding a favorite and locking the title’s category with a PIN. You can also save a favorite from the player.
-4. On TV, enter a Live TV channel number on a remote with number keys. Wait briefly for the channel to tune. Channel Up and Channel Down step through the current playback list when those keys are available. Highlight a channel and move right to **Start preview** for muted playback. Press OK on a channel to watch it full-screen. The guide shows programme listings when your Xtream provider supplies them.
+4. On TV, enter a Live TV channel number on a remote with number keys. Wait briefly for the channel to tune. Channel Up and Channel Down step through the current playback list when those keys are available. Highlight a channel and move right to **Start preview** for muted playback. Press OK on a channel to watch it full-screen. The guide shows programme listings when your Xtream provider supplies them. The playback controls hide after about four seconds without input while video is playing. Tap the video or press OK on the remote to bring them back.
 5. Use **Manage playlists** to switch, refresh, or remove playlists. The most recent successful import is cached locally, so the channel list can open while a provider is offline.
 
 SamPlay streams M3U and Xtream playlists into an on-device catalog and loads titles in pages. Catalog size depends on available device storage. Your provider and device determine which streams it can play. Playback uses AndroidX Media3 for HLS, DASH, and supported progressive media. The app supports ordinary HTTP and HTTPS providers. An HTTPS provider encrypts the connection. Playlist URLs, provider credentials, favorites, and category selections are stored in the app’s private storage on that device.
+
+## Appearance and app information
+
+Open **Settings** from the phone header or the TV sidebar. Under **Appearance**, choose **AMOLED Dark** for a pure-black background or **Light** for pale glass panels. The app remembers your choice on each device. Settings also shows the installed version and build number. On TV, it shows the upload address and opens playlist pairing.
 
 ## Upload a playlist from the website
 

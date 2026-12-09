@@ -168,6 +168,7 @@ final class ChannelPanel {
         });
         video = new PlayerView(activity);
         video.setUseController(false);
+        video.setShutterBackgroundColor(activity.getColor(R.color.app_video_placeholder));
         video.setFocusable(false);
         video.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         screen.addView(video, 0, new FrameLayout.LayoutParams(-1, -1));

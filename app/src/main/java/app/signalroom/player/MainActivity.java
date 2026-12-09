@@ -3,11 +3,14 @@ package app.signalroom.player;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.UiModeManager;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.OperationCanceledException;
@@ -20,6 +23,7 @@ import android.text.TextUtils;
 import android.util.LruCache;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -79,6 +83,8 @@ public final class MainActivity extends Activity {
 
     private static final int PICK_FILE = 10;
     private static final int PAGE_SIZE = 96;
+    private static final String STATE_SETTINGS_OPEN = "settings_open";
+    private static final Uri RELEASES = Uri.parse("https://github.com/samcex/iptv/releases");
     private final ArtworkLoader artwork = new ArtworkLoader();
     private final ThreadPoolExecutor detailsWork = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
             new LinkedBlockingQueue<>());
@@ -90,6 +96,8 @@ public final class MainActivity extends Activity {
     private final int resultListId = View.generateViewId();
     private final Runnable updateSearch = this::refreshSearchResults;
     private Ui ui;
+    private Appearance appearance;
+    private boolean settingsOpen;
     private LibraryStore store;
     private final PairingRelay pairingRelay = new PairingRelay(BuildConfig.PAIRING_SITE);
     private final Runnable pairingPoll = this::pollPairing;
@@ -123,8 +131,15 @@ public final class MainActivity extends Activity {
     private int returnPosition = -1;
     private int renderGeneration;
 
+    @Override protected void attachBaseContext(Context base) {
+        appearance = Appearance.load(base);
+        super.attachBaseContext(appearance.applyTo(base));
+    }
+
     @Override protected void onCreate(Bundle state) {
+        setTheme(R.style.AppTheme);
         super.onCreate(state);
+        settingsOpen = state != null && state.getBoolean(STATE_SETTINGS_OPEN);
         ui = new Ui(this);
         store = new LibraryStore(this);
         sort = store.sort();
@@ -136,6 +151,11 @@ public final class MainActivity extends Activity {
         PlaylistClient.Source selected = findSource(store.selected());
         if (selected == null && !sources.isEmpty()) selected = sources.get(0);
         if (selected != null) select(selected);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean(STATE_SETTINGS_OPEN, settingsOpen);
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
@@ -155,6 +175,10 @@ public final class MainActivity extends Activity {
         searchInput = null;
         resultsPanel = null;
         defaultAction = null;
+        if (settingsOpen) {
+            renderSettings();
+            return;
+        }
         LinearLayout shell = wide ? ui.row() : ui.column();
         shell.setGravity(Gravity.TOP);
         shell.setBackground(ui.backdrop());
@@ -169,6 +193,10 @@ public final class MainActivity extends Activity {
             LinearLayout brand = ui.row();
             brand.addView(wordmark(), new LinearLayout.LayoutParams(0, -2, 1));
             brand.addView(ui.button("Playlists", false, this::playlistManager), ui.size(-2, -2));
+            TextView settings = ui.button(getString(R.string.settings), false, this::openSettings);
+            LinearLayout.LayoutParams settingsLayout = ui.size(-2, -2);
+            settingsLayout.setMarginStart(ui.dp(6));
+            brand.addView(settings, settingsLayout);
             content.addView(brand, ui.size(-1, -2));
             ui.gap(content, 13);
             content.addView(tabs(false), ui.size(-1, -2));
@@ -202,7 +230,88 @@ public final class MainActivity extends Activity {
         rail.addView(tabs(true), ui.size(-1, -2));
         rail.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         rail.addView(ui.button("Manage playlists", false, this::playlistManager), ui.size(-1, -2));
+        ui.gap(rail, 8);
+        rail.addView(ui.button(getString(R.string.settings), false, this::openSettings), ui.size(-1, -2));
         return rail;
+    }
+
+    private void openSettings() {
+        hideKeyboard();
+        settingsOpen = true;
+        render();
+    }
+
+    private void closeSettings() {
+        settingsOpen = false;
+        render();
+    }
+
+    private void renderSettings() {
+        ScrollView screen = new ScrollView(this);
+        screen.setFillViewport(true);
+        screen.setBackground(ui.backdrop());
+        LinearLayout content = ui.column();
+        int inset = wide ? 32 : 18;
+        content.setPadding(ui.dp(inset), ui.dp(wide ? 24 : 14), ui.dp(inset), ui.dp(22));
+        int width = Math.min(760, getResources().getConfiguration().screenWidthDp);
+        FrameLayout.LayoutParams page = new FrameLayout.LayoutParams(ui.dp(width), -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        screen.addView(content, page);
+        setContentView(screen);
+
+        LinearLayout heading = ui.row();
+        TextView title = ui.text(getString(R.string.settings), wide ? 37 : 31, ui.text, true);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        heading.addView(ui.button(getString(R.string.settings_back), false, this::closeSettings), ui.size(-2, -2));
+        content.addView(heading, ui.size(-1, -2));
+        ui.gap(content, 18);
+
+        LinearLayout display = settingsSection(content, R.string.settings_appearance);
+        for (Appearance choice : Appearance.values()) {
+            TextView control = ui.button(getString(choice.label), false, () -> {
+                if (choice == appearance) return;
+                choice.save(this);
+                recreate();
+            });
+            control.setSelected(choice == appearance);
+            display.addView(control, ui.size(-1, -2));
+            if (choice == Appearance.AMOLED) ui.gap(display, 8);
+            if (tv && choice == appearance) control.requestFocus();
+        }
+        if (tv) {
+            LinearLayout upload = settingsSection(content, R.string.settings_tv_upload);
+            upload.addView(ui.text(getString(R.string.pair_mac, store.uploadAddress()), 16, ui.accent, true),
+                    ui.size(-1, -2));
+            ui.gap(upload, 12);
+            upload.addView(ui.button(getString(R.string.pair_with_phone), false, this::pairWithPhone), ui.size(-1, -2));
+        }
+
+        LinearLayout about = settingsSection(content, R.string.settings_about);
+        about.addView(ui.text(getString(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                16, ui.text, false), ui.size(-1, -2));
+        ui.gap(about, 12);
+        about.addView(ui.button(getString(R.string.settings_releases), false, this::openReleases), ui.size(-1, -2));
+    }
+
+    private LinearLayout settingsSection(LinearLayout content, int label) {
+        LinearLayout panel = ui.column();
+        panel.setBackground(ui.glass(19));
+        ui.pad(panel, 16, 14);
+        TextView heading = ui.text(getString(label), 19, ui.text, true);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        panel.addView(heading, ui.size(-1, -2));
+        ui.gap(panel, 12);
+        content.addView(panel, ui.size(-1, -2));
+        ui.gap(content, 12);
+        return panel;
+    }
+
+    private void openReleases() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, RELEASES));
+        } catch (ActivityNotFoundException unavailable) {
+            toast(getString(R.string.settings_releases_fallback));
+        }
     }
 
     private TextView wordmark() {
@@ -1392,8 +1501,15 @@ public final class MainActivity extends Activity {
         });
     }
 
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (playback != null && playback.isOpen() && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            playback.onTouchDown();
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
-        if (active != null && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+        if (!settingsOpen && active != null && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             int key = event.getKeyCode();
             if (tv && !(getCurrentFocus() instanceof EditText)
                     && key >= KeyEvent.KEYCODE_0 && key <= KeyEvent.KEYCODE_9) {
@@ -1413,11 +1529,13 @@ public final class MainActivity extends Activity {
                 return true;
             }
         }
+        if (playback != null && playback.isOpen() && playback.handleNavigationKey(event)) return true;
         return super.dispatchKeyEvent(event);
     }
 
     @Override public void onBackPressed() {
         if (playback.isOpen()) closePlayback();
+        else if (settingsOpen) closeSettings();
         else if (searchOpen) search();
         else if (show != null || group != null || !query.isEmpty()) {
             resetFilter();
@@ -1518,9 +1636,14 @@ public final class MainActivity extends Activity {
 
     private void screenBars(boolean hide) {
         Window window = getWindow();
-        window.getDecorView().setSystemUiVisibility(hide
-                ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                : 0);
+        int flags = 0;
+        if (hide) {
+            flags = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+        } else if (appearance == Appearance.LIGHT) {
+            flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        window.getDecorView().setSystemUiVisibility(flags);
     }
 
     private EditText field(String hint, int type) {

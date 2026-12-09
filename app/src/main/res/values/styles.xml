@@ -1,7 +1,12 @@
 <resources>
-    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+    <style name="AppLaunchTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+    </style>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">@color/app_background</item>
         <item name="android:navigationBarColor">@color/app_background</item>
         <item name="android:windowBackground">@color/app_background</item>
@@ -15,7 +20,7 @@
         <item name="android:textColorSecondary">@color/app_text_muted</item>
         <item name="android:textColorHint">@color/app_text_muted</item>
     </style>
-    <style name="AppDialogBase" parent="android:style/ThemeOverlay.Material.Dialog.Alert">
+    <style name="AppDialogBase" parent="android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:windowBackground">@drawable/glass_dialog</item>
         <item name="android:colorBackgroundFloating">@color/app_dialog</item>
         <item name="android:windowIsTranslucent">true</item>
