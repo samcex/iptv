@@ -84,7 +84,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_FILE = 10;
     private static final int PAGE_SIZE = 96;
     private static final String STATE_SETTINGS_OPEN = "settings_open";
-    private static final Uri RELEASES = Uri.parse("https://github.com/samcex/iptv/releases");
+    private static final Uri RELEASES = Uri.parse("https://github.com/samcex/samplay/releases");
     private final ArtworkLoader artwork = new ArtworkLoader();
     private final ThreadPoolExecutor detailsWork = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
             new LinkedBlockingQueue<>());
