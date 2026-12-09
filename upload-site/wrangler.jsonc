@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "samplay",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-09",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "samplay-pairing",
+      "database_id": "626d3c5e-fafe-4c0a-95fa-3e7b38ed4bcd"
+    }
+  ]
+}

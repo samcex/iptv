@@ -136,7 +136,7 @@ export default {
     const origin = request.headers.get('Origin');
     const browser = url.pathname === '/api/lookup' || url.pathname === '/api/send';
     if ((origin && origin !== url.origin) || (browser && origin !== url.origin)) {
-      return json(403, {error: 'Use the Signalroom upload page.'});
+      return json(403, {error: 'Use the SamPlay upload page.'});
     }
     const body = await readJson(request);
     if (!body) return json(400, {error: 'Check your input and try again.'});

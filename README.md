@@ -33,7 +33,7 @@ Open **Settings** from the phone header or the TV sidebar. Under **Appearance**,
 ## Upload a playlist from the website
 
 1. On the TV, open **Add playlist → Upload from website**.
-2. Open [the playlist upload page](https://signalroom-playlists.samcex95.chatgpt.site) or scan the QR code.
+2. Open [the playlist upload page](https://samplay.samirche22.workers.dev) or scan the QR code.
 3. Enter the MAC address and pairing code shown in SamPlay, then send an M3U link or Xtream Codes login.
 4. Confirm the import on the TV.
 
