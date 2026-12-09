@@ -37,6 +37,9 @@ final class Playback {
 
     private final Activity activity;
     private final Ui ui;
+    private final CastController cast;
+    private LinearLayout castPanel;
+    private TextView castTitle, castStatus, castToggle, castBack, castForward, castButton;
     private ExoPlayer player;
     private PlayerView view;
     private FrameLayout root;
@@ -44,20 +47,24 @@ final class Playback {
     private TextView previousButton, nextButton;
     private ProgressBar loading;
     private Catalog.Entry entry;
-    private boolean xtreamLive, usingTransportStream, wantPlay;
+    private boolean xtream, xtreamLive, usingTransportStream, wantPlay;
     private long position;
     private int revealKey = KeyEvent.KEYCODE_UNKNOWN;
 
-    Playback(Activity activity, Ui ui) {
+    Playback(Activity activity, Ui ui, CastController cast) {
         this.activity = activity;
         this.ui = ui;
+        this.cast = cast;
     }
+
+    private boolean casting() { return cast != null && cast.isCasting(); }
 
     boolean isOpen() { return view != null; }
 
     void open(Catalog.Entry entry, boolean xtream, Runnable close, Runnable previous, Runnable next,
               Favorite favorite, boolean starred) {
         this.entry = entry;
+        this.xtream = xtream;
         xtreamLive = xtream && entry.kind() == Catalog.Kind.LIVE;
         usingTransportStream = false;
         wantPlay = true;
@@ -67,7 +74,8 @@ final class Playback {
         if (view == null) createView();
         if (header != null) root.removeView(header);
         if (error != null) root.removeView(error);
-        previousButton = nextButton = null;
+        if (castPanel != null) root.removeView(castPanel);
+        previousButton = nextButton = castButton = null;
         header = ui.column();
         header.setBackground(ui.gradient(new int[]{activity.getColor(R.color.app_player_overlay_start),
                 activity.getColor(R.color.app_player_overlay_end)}, 13, ui.outline));
@@ -76,6 +84,13 @@ final class Playback {
         TextView back = ui.button("‹ Back", false, close);
         actions.addView(back, ui.size(-2, -2));
         actions.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1));
+        if (cast != null) {
+            castButton = ui.button("Cast", false, this::chooseReceiver);
+            castButton.setContentDescription("Cast to a TV");
+            LinearLayout.LayoutParams castLayout = ui.size(-2, -2);
+            castLayout.rightMargin = ui.dp(5);
+            actions.addView(castButton, castLayout);
+        }
         if (favorite != null) {
             TextView star = ui.button(starred ? "★" : "☆", false, () -> {});
             star.setContentDescription(starred ? "Remove favorite" : "Add favorite");
@@ -121,9 +136,135 @@ final class Playback {
         root.addView(error, center);
         error.setVisibility(View.GONE);
 
+        if (cast != null) buildCastPanel();
+        if (casting()) {
+            showCasting();
+            cast.load(entry, xtream, 0);
+        } else {
+            prepare();
+            view.showController();
+        }
+        back.requestFocus();
+    }
+
+    // Casting
+
+    private void buildCastPanel() {
+        castPanel = ui.column();
+        castPanel.setBackground(ui.glass(16));
+        ui.pad(castPanel, 19, 16);
+        castTitle = ui.text("", 18, ui.text, true);
+        castTitle.setMaxLines(2);
+        castPanel.addView(castTitle, ui.size(-1, -2));
+        ui.gap(castPanel, 7);
+        castStatus = ui.text("", 14, ui.muted, false);
+        castStatus.setMaxLines(5);
+        castPanel.addView(castStatus, ui.size(-1, -2));
+        ui.gap(castPanel, 12);
+        LinearLayout controls = ui.row();
+        castBack = ui.button("−30s", false, () -> cast.seek(cast.position() - 30000));
+        castBack.setContentDescription("Back 30 seconds");
+        controls.addView(castBack, new LinearLayout.LayoutParams(0, -2, 1));
+        castToggle = ui.button("Pause", true, this::toggleCast);
+        LinearLayout.LayoutParams middle = new LinearLayout.LayoutParams(0, -2, 1.3f);
+        middle.leftMargin = middle.rightMargin = ui.dp(6);
+        controls.addView(castToggle, middle);
+        castForward = ui.button("+30s", false, () -> cast.seek(cast.position() + 30000));
+        castForward.setContentDescription("Forward 30 seconds");
+        controls.addView(castForward, new LinearLayout.LayoutParams(0, -2, 1));
+        castPanel.addView(controls, ui.size(-1, -2));
+        ui.gap(castPanel, 8);
+        castPanel.addView(ui.button("Stop casting", false, this::stopCasting), ui.size(-1, -2));
+        FrameLayout.LayoutParams center = new FrameLayout.LayoutParams(ui.dp(300), -2, Gravity.CENTER);
+        root.addView(castPanel, center);
+        castPanel.setVisibility(View.GONE);
+    }
+
+    private void chooseReceiver() {
+        cast.choose(activity, ui, target -> {
+            if (view == null) return;
+            long resumeAt = 0;
+            if (casting()) resumeAt = cast.position();
+            else if (player != null && entry.kind() != Catalog.Kind.LIVE) resumeAt = player.getCurrentPosition();
+            cast.connect(target);
+            if (!casting()) return;
+            showCasting();
+            cast.load(entry, xtream, Math.max(0, resumeAt));
+        });
+    }
+
+    private void toggleCast() {
+        CastRemote.State state = cast.state();
+        if (state == CastRemote.State.ERROR || state == CastRemote.State.ENDED) cast.retry();
+        else if (state == CastRemote.State.PAUSED) cast.play();
+        else cast.pause();
+    }
+
+    private void stopCasting() {
+        long resumeAt = cast.position();
+        if (entry.kind() != Catalog.Kind.LIVE) position = resumeAt > 0 ? resumeAt : C.TIME_UNSET;
+        cast.disconnect();
+    }
+
+    private void showCasting() {
+        releasePlayer();
+        loading.setVisibility(View.GONE);
+        error.setVisibility(View.GONE);
+        view.setUseController(false);
+        view.setKeepScreenOn(false);
+        activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        header.setVisibility(View.VISIBLE);
+        castPanel.setVisibility(View.VISIBLE);
+        updateCastPanel();
+    }
+
+    /** Called by the activity whenever the cast session or its playback state changes. */
+    void onCastChanged() {
+        if (view == null || castPanel == null) return;
+        if (casting()) {
+            if (castPanel.getVisibility() != View.VISIBLE) showCasting();
+            else updateCastPanel();
+            return;
+        }
+        if (castPanel.getVisibility() != View.VISIBLE) return;
+        // Casting ended, so playback continues on the phone.
+        castPanel.setVisibility(View.GONE);
+        if (castButton != null) castButton.setText("Cast");
+        view.setUseController(true);
+        view.setKeepScreenOn(true);
+        activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        usingTransportStream = false;
+        wantPlay = true;
         prepare();
         view.showController();
-        back.requestFocus();
+    }
+
+    private void updateCastPanel() {
+        if (castButton != null) castButton.setText("On TV");
+        castTitle.setText(activity.getString(R.string.cast_playing_on, cast.deviceName()));
+        CastRemote.State state = cast.state();
+        boolean live = entry.kind() == Catalog.Kind.LIVE;
+        String time = live ? "Live" : cast.duration() > 0
+                ? CastController.clock(cast.position()) + " / " + CastController.clock(cast.duration())
+                : CastController.clock(cast.position());
+        String status;
+        switch (state) {
+            case CONNECTING: status = "Connecting…"; break;
+            case LOADING: status = cast.relayed() ? "Starting through this phone…" : "Starting on the TV…"; break;
+            case BUFFERING: status = "Buffering…  ·  " + time; break;
+            case PLAYING: status = "Playing  ·  " + time; break;
+            case PAUSED: status = "Paused  ·  " + time; break;
+            case ENDED: status = "Playback finished."; break;
+            case ERROR: status = cast.message().isEmpty() ? "The TV could not play this stream." : cast.message(); break;
+            default: status = ""; break;
+        }
+        castStatus.setText(Catalog.displayLabel(entry.title()) + "\n" + status);
+        boolean failed = state == CastRemote.State.ERROR || state == CastRemote.State.ENDED;
+        castToggle.setText(failed ? "Retry" : state == CastRemote.State.PAUSED ? "Play" : "Pause");
+        castToggle.setContentDescription(castToggle.getText());
+        boolean seekable = !live && !failed && cast.duration() > 0;
+        castBack.setVisibility(seekable ? View.VISIBLE : View.INVISIBLE);
+        castForward.setVisibility(seekable ? View.VISIBLE : View.INVISIBLE);
     }
 
     private void createView() {
@@ -152,16 +293,18 @@ final class Playback {
         loading = new ProgressBar(activity);
         root.addView(loading, new FrameLayout.LayoutParams(ui.dp(42), ui.dp(42), Gravity.CENTER));
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
-            if (header != null) header.setVisibility(visibility);
+            if (header != null && !casting()) header.setVisibility(visibility);
         });
         activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     void onTouchDown() {
+        if (casting()) return;
         if (view.isControllerFullyVisible()) view.showController();
     }
 
     boolean handleNavigationKey(KeyEvent event) {
+        if (casting()) return false;
         int key = event.getKeyCode();
         if (key == revealKey && key != KeyEvent.KEYCODE_UNKNOWN) {
             if (event.getAction() == KeyEvent.ACTION_UP) revealKey = KeyEvent.KEYCODE_UNKNOWN;
@@ -201,6 +344,7 @@ final class Playback {
     }
 
     private void prepare() {
+        if (casting()) return;
         error.setVisibility(View.GONE);
         loading.setVisibility(View.VISIBLE);
         if (player == null) {
@@ -271,8 +415,9 @@ final class Playback {
         releasePlayer();
         view = null;
         root = null;
-        header = error = null;
-        previousButton = nextButton = null;
+        header = error = castPanel = null;
+        previousButton = nextButton = castButton = null;
+        castTitle = castStatus = castToggle = castBack = castForward = null;
         activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 

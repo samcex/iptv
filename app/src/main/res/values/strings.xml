@@ -28,6 +28,13 @@
     <string name="loading_row">Loading…</string>
     <string name="search_hint">Search channels or titles</string>
     <string name="search_matches">Matches</string>
+    <string name="cast_to">Cast to</string>
+    <string name="cast_pick_device">Choose a TV or receiver.</string>
+    <string name="cast_none_found">No TVs found. Connect this phone to the same Wi-Fi network as the TV, and turn on casting, DLNA or AirPlay on the TV.</string>
+    <string name="cast_playing_on">On %1$s</string>
+    <string name="cast_channel">Casting</string>
+    <string name="cast_notification_title">Casting to %1$s</string>
+    <string name="cast_stop">Stop casting</string>
     <plurals name="catalog_items">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>

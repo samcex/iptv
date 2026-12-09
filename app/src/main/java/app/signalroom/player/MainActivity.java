@@ -106,6 +106,10 @@ public final class MainActivity extends Activity {
     private TextView pairingStatus;
     private int pairingGeneration;
     private Playback playback;
+    private CastController cast;
+    private final CastController.Listener castListener = this::onCastChanged;
+    private CatalogIndex.Row castRow;
+    private CatalogIndex.Rows castQueue;
     private ChannelPanel channelPanel;
     private List<PlaylistClient.Source> sources = new ArrayList<>();
     private PlaylistClient.Source active;
@@ -145,7 +149,10 @@ public final class MainActivity extends Activity {
         sort = store.sort();
         UiModeManager modes = (UiModeManager) getSystemService(UI_MODE_SERVICE);
         tv = modes.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
-        playback = new Playback(this, ui);
+        // Phones and tablets cast to TVs; the TV build plays everything itself.
+        cast = tv ? null : CastController.get(this);
+        if (cast != null) cast.setListener(castListener);
+        playback = new Playback(this, ui, cast);
         sources = store.sources();
         render();
         PlaylistClient.Source selected = findSource(store.selected());
@@ -211,12 +218,53 @@ public final class MainActivity extends Activity {
             content.addView(eyebrow, ui.size(-1, -2));
             ui.gap(content, 7);
         }
+        if (cast != null && cast.isCasting()) {
+            content.addView(castBanner(), ui.size(-1, -2));
+            ui.gap(content, 10);
+        }
         if (active == null) {
             addEmptyLibrary(content);
             if (tv && defaultAction != null) defaultAction.requestFocus();
         } else {
             renderLibrary(content, generation, position);
         }
+    }
+
+    private LinearLayout castBanner() {
+        LinearLayout banner = ui.row();
+        banner.setBackground(ui.glass(13));
+        ui.pad(banner, 12, 7);
+        String title = cast.title();
+        TextView label = ui.text(getString(R.string.cast_playing_on, cast.deviceName())
+                + (title.isEmpty() ? "" : "  ·  " + title), 14, ui.text, true);
+        label.setMaxLines(2);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        banner.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+        if (castRow != null && castQueue != null) {
+            CatalogIndex.Row row = castRow;
+            CatalogIndex.Rows queue = castQueue;
+            LinearLayout.LayoutParams layout = ui.size(-2, -2);
+            layout.setMarginStart(ui.dp(6));
+            banner.addView(ui.button("Controls", false, () -> open(row, queue)), layout);
+        }
+        LinearLayout.LayoutParams stopLayout = ui.size(-2, -2);
+        stopLayout.setMarginStart(ui.dp(6));
+        banner.addView(ui.button("Stop", false, cast::disconnect), stopLayout);
+        return banner;
+    }
+
+    private void onCastChanged(boolean connectionChanged) {
+        if (dead) return;
+        if (playback.isOpen()) {
+            playback.onCastChanged();
+            return;
+        }
+        if (!connectionChanged) return;
+        if (!cast.isCasting()) {
+            castRow = null;
+            castQueue = null;
+        }
+        if (!settingsOpen) render();
     }
 
     private LinearLayout sidebar() {
@@ -1477,6 +1525,11 @@ public final class MainActivity extends Activity {
     }
 
     private void closePlayback() {
+        if (cast != null && cast.isCasting()) {
+            // Casting continues while browsing; the banner leads back to the controls.
+            castRow = playing;
+            castQueue = playbackQueue;
+        }
         playback.close();
         digits.setLength(0);
         handler.removeCallbacks(tuneDigits);
@@ -1509,6 +1562,12 @@ public final class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int pressed = event.getKeyCode();
+        if (cast != null && cast.isCasting() && cast.hasVolume()
+                && (pressed == KeyEvent.KEYCODE_VOLUME_UP || pressed == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) cast.volume(pressed == KeyEvent.KEYCODE_VOLUME_UP);
+            return true;
+        }
         if (!settingsOpen && active != null && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             int key = event.getKeyCode();
             if (tv && !(getCurrentFocus() instanceof EditText)
@@ -1581,6 +1640,8 @@ public final class MainActivity extends Activity {
         detailsWork.shutdownNow();
         work.shutdownNow();
         playback.close();
+        // Casting keeps going in the background; the notification can stop it.
+        if (cast != null) cast.clearListener(castListener);
         super.onDestroy();
     }
 

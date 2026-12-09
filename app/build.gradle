@@ -15,8 +15,8 @@ android {
         applicationId 'app.signalroom.player'
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName '0.1.11'
+        versionCode 13
+        versionName '0.2.0'
         buildConfigField "String", "PAIRING_SITE", groovy.json.JsonOutput.toJson(
                 providers.gradleProperty("signalroomPairingSite")
                         .getOrElse("https://signalroom-playlists.samcex95.chatgpt.site"))
@@ -36,5 +36,8 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer-dash:${media3}"
     implementation "androidx.media3:media3-ui:${media3}"
     implementation "com.google.zxing:core:3.5.3"
+    // Google Cast sender (Chromecast and Google TV). DLNA and AirPlay need no extra libraries.
+    implementation "com.google.android.gms:play-services-cast-framework:22.1.0"
+    implementation "androidx.mediarouter:mediarouter:1.7.0"
     testImplementation 'junit:junit:4.13.2'
 }
