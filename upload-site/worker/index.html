@@ -6,32 +6,44 @@
 <meta name="description" content="Send an M3U or Xtream playlist to SamPlay on your Android TV.">
 <title>Send a playlist · SamPlay</title>
 <style>
-:root{color-scheme:dark;background:#101420;color:#f1effb;font:16px system-ui,sans-serif;--muted:#b9bfd7;--line:#3a4264;--accent:#c7bbff}
+:root{color-scheme:dark;background:#0a0d14;color:#f8fafc;font:16px system-ui,sans-serif;--muted:#94a3b8;--line:rgba(255,255,255,.12);--accent:#4f8cff;--surface:#151b27}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at top left,#242349 0,transparent 32rem),#101420;min-height:100vh}
+body{margin:0;background:radial-gradient(ellipse at top left,#18243d 0,transparent 34rem),#0a0d14;min-height:100vh}
 main{max-width:72rem;padding:clamp(1.25rem,5vw,4.3rem);margin:auto}
-header{display:flex;align-items:center;gap:.65rem;margin-bottom:clamp(2rem,7vw,4.2rem);font-size:1.125rem;font-weight:720;color:var(--accent)}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:clamp(2rem,7vw,4.2rem)}
+.brand{display:flex;align-items:center;gap:.65rem;font-size:1.125rem;font-weight:720;color:#f8fafc}
 .mark{display:inline-grid;grid-template-columns:repeat(3,4px);align-items:end;gap:3px;height:20px}
 .mark i{border-radius:1px;background:var(--accent);height:9px}
 .mark i:nth-child(2){height:18px}.mark i:nth-child(3){height:13px}
+.dl-pill{display:inline-flex;align-items:center;gap:.45rem;padding:.55rem 1rem;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:#f8fafc;text-decoration:none;font-size:.9rem;font-weight:620;white-space:nowrap}
+.dl-pill:hover{border-color:var(--accent);color:#fff}
 .layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.05fr);gap:clamp(2rem,6vw,5rem);align-items:start}
 h1{font-size:clamp(2.8rem,6vw,4.65rem);line-height:.98;letter-spacing:-.07em;margin:0 0 1.25rem;max-width:10ch}
 p{line-height:1.55;color:var(--muted);margin:.6rem 0 1.2rem}
 .steps{list-style:none;padding:0;margin:2rem 0 0;max-width:26rem;border-top:1px solid var(--line)}
 .steps li{display:flex;gap:.8rem;padding:.8rem 0;border-bottom:1px solid var(--line);align-items:baseline;line-height:1.45}
 .steps li::before{content:'•';color:var(--accent)}
-form{background:#171c2d;border:1px solid #383f60;border-radius:1.15rem;padding:clamp(1rem,3vw,1.75rem);display:grid;gap:1.05rem}
+.download-box{margin-top:2rem;max-width:26rem;padding:1.15rem 1.25rem;background:var(--surface);border:1px solid var(--line);border-radius:1rem;display:grid;gap:.75rem}
+.download-box h3{margin:0;font-size:1rem}
+.download-box p{margin:0;font-size:.9rem}
+.download-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-top:.15rem}
+.btn-link{display:inline-flex;align-items:center;justify-content:center;padding:.65rem 1.15rem;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:.95rem}
+.btn-link:hover{background:#3874e8}
+.text-link{color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:600}
+.text-link:hover{color:#f8fafc}
+form{background:var(--surface);border:1px solid var(--line);border-radius:1.15rem;padding:clamp(1rem,3vw,1.75rem);display:grid;gap:1.05rem}
 h2{margin:0 0 .2rem;font-size:1.15rem}
 label,fieldset{display:grid;gap:.4rem}
 label{font-weight:620}
 fieldset{border:0;padding:0;margin:0;gap:1.05rem}
 .field-help{color:var(--muted);font-weight:400;font-size:.875rem;line-height:1.35}
 .devices{display:grid;grid-template-columns:1.15fr 1fr;gap:.75rem}
-input,select,button{font:inherit;border-radius:.6rem;padding:.63rem .75rem;min-height:2.9rem;width:100%}
-input,select{border:1px solid #49537b;background:#101524;color:inherit}
+input,select,button{font:inherit;border-radius:.7rem;padding:.63rem .75rem;min-height:2.9rem;width:100%}
+input,select{border:1px solid var(--line);background:#0d121d;color:inherit}
 select{appearance:none;padding-right:2.2rem;background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);background-position:calc(100% - 1.1rem) 55%,calc(100% - .8rem) 55%;background-size:.3rem .3rem;background-repeat:no-repeat}
-input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button{background:var(--accent);color:#19122d;border:0;font-weight:760;cursor:pointer;margin-top:.2rem}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{background:var(--accent);color:#fff;border:0;border-radius:999px;font-weight:760;cursor:pointer;margin-top:.2rem}
+button:hover{background:#3874e8}
 button:disabled{opacity:.65;cursor:wait}
 .notice{padding:.75rem;margin:0;background:#292745;border-radius:.65rem}
 .notice.error{background:#402739;color:#ffd7e7}
@@ -42,7 +54,10 @@ button:disabled{opacity:.65;cursor:wait}
 </head>
 <body>
 <main>
-<header><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SamPlay</header>
+<header>
+  <span class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SamPlay</span>
+  <a class="dl-pill" href="/download">↓ Download APK</a>
+</header>
 <div class="layout">
 <section>
   <h1>Send a playlist to your TV</h1>
@@ -52,6 +67,14 @@ button:disabled{opacity:.65;cursor:wait}
     <li>Enter the MAC address and pairing code shown on the TV.</li>
     <li>Send your playlist and confirm the import on the TV.</li>
   </ul>
+  <div class="download-box">
+    <h3>Get SamPlay for Android</h3>
+    <p>One APK installs on Android phones, tablets, and Android TV (Android 7.0+).</p>
+    <div class="download-actions">
+      <a class="btn-link" href="/download">Download latest APK</a>
+      <a class="text-link" href="https://github.com/samcex/samplay/releases" target="_blank" rel="noopener">All releases →</a>
+    </div>
+  </div>
 </section>
 <form id="upload" autocomplete="off">
   <h2>Playlist details</h2>

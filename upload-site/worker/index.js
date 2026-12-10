@@ -120,6 +120,30 @@ async function deviceTransfer(db, path, body, now) {
   return session.envelope ? json(200, {envelope: JSON.parse(session.envelope)}) : json(200, {waiting: true});
 }
 
+const RELEASES_PAGE = 'https://github.com/samcex/samplay/releases/latest';
+const LATEST_RELEASE_API = 'https://api.github.com/repos/samcex/samplay/releases/latest';
+
+async function latestApkUrl() {
+  try {
+    const response = await fetch(LATEST_RELEASE_API, {
+      headers: {'User-Agent': 'SamPlay-Upload', 'Accept': 'application/vnd.github+json'},
+      cf: {cacheTtl: 300, cacheEverything: true}
+    });
+    if (!response.ok) return RELEASES_PAGE;
+    const release = await response.json();
+    const asset = Array.isArray(release.assets)
+      ? release.assets.find((item) => typeof item.browser_download_url === 'string' && item.browser_download_url.endsWith('.apk'))
+      : null;
+    if (asset) return asset.browser_download_url;
+    const match = typeof release.body === 'string'
+      ? release.body.match(/https:\/\/raw\.githubusercontent\.com\/samcex\/(?:samplay|iptv)\/[0-9a-f]+\/[^\s)]+\.apk/i)
+      : null;
+    return match ? match[0] : RELEASES_PAGE;
+  } catch {
+    return RELEASES_PAGE;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -129,6 +153,9 @@ export default {
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
       }});
+    }
+    if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname === '/download') {
+      return Response.redirect(await latestApkUrl(), 302);
     }
     if (request.method !== 'POST' || !['/api/start', '/api/lookup', '/api/send', '/api/take', '/api/cancel'].includes(url.pathname)) {
       return json(404, {error: 'Page not found.'});
