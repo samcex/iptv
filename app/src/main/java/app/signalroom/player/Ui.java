@@ -154,8 +154,8 @@ final class Ui {
     /** Translucent dark pill button for full-screen video overlays regardless of app theme. */
     TextView overlayButton(String title, boolean primary, Runnable action) {
         int white = 0xFFF8FAFC;
-        int fill = primary ? accent : 0x99121722;
-        int fillPressed = primary ? accentPressed : 0xCC243047;
+        int fill = primary ? accent : 0x99000000;
+        int fillPressed = primary ? accentPressed : 0xCC24242A;
         int rim = primary ? Color.TRANSPARENT : 0x38FFFFFF;
         TextView view = text(title, 13, white, true);
         pad(view, 14, 9);
