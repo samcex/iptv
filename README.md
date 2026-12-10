@@ -28,7 +28,7 @@ Apple publishes no AirPlay sender SDK for Android, so SamPlay uses the original 
 
 ## Appearance and app information
 
-Open **Settings** from the phone header or the TV sidebar. Under **Appearance**, choose **AMOLED Dark** for a pure-black background or **Light** for pale glass panels. The app remembers your choice on each device. Settings also shows the installed version and build number. On TV, it shows the upload address and opens playlist pairing.
+Open **Settings** from the phone header or the TV sidebar. Under **Appearance**, choose **Dark** or **Light**. The app remembers your choice on each device. Settings also shows the installed version and build number. On TV, it shows the upload address and opens playlist pairing.
 
 ## Upload a playlist from the website
 

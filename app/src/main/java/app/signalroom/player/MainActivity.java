@@ -35,6 +35,7 @@ import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.GridView;
 import android.widget.LinearLayout;
@@ -69,14 +70,15 @@ import java.util.function.Consumer;
 @androidx.media3.common.util.UnstableApi
 public final class MainActivity extends Activity {
     private enum Tab {
-        LIVE("Live TV", "Browse channels from your active playlist."),
-        MOVIES("Movies", "Browse on-demand movies."),
-        SERIES("Series", "Browse shows and episodes."),
-        FAVORITES("Favorites", "Keep your favorite channels and titles close.");
+        LIVE("Live TV", "◉", "Browse channels from your active playlist."),
+        MOVIES("Movies", "▶", "Browse on-demand movies."),
+        SERIES("Series", "▤", "Browse shows and episodes."),
+        FAVORITES("Favorites", "★", "Keep your favorite channels and titles close.");
 
-        final String title, description;
-        Tab(String title, String description) {
+        final String title, icon, description;
+        Tab(String title, String icon, String description) {
             this.title = title;
+            this.icon = icon;
             this.description = description;
         }
     }
@@ -190,37 +192,29 @@ public final class MainActivity extends Activity {
         shell.setGravity(Gravity.TOP);
         shell.setBackground(ui.backdrop());
         setContentView(shell);
-        if (wide) shell.addView(sidebar(), ui.size(226, -1));
+        if (wide) {
+            shell.addView(sidebar(), ui.size(224, -1));
+            shell.addView(ui.divider(), new LinearLayout.LayoutParams(ui.dp(1), -1));
+        }
         LinearLayout content = ui.column();
         if (wide) shell.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
-        else shell.addView(content, ui.size(-1, -1));
-        int inset = wide ? 36 : 18;
-        content.setPadding(ui.dp(inset), ui.dp(wide ? 27 : 12), ui.dp(inset), ui.dp(wide ? 16 : 6));
+        else shell.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+        int inset = wide ? 32 : 16;
+        content.setPadding(ui.dp(inset), ui.dp(wide ? 24 : 12), ui.dp(inset), ui.dp(wide ? 16 : 0));
         if (!wide) {
             LinearLayout brand = ui.row();
             brand.addView(wordmark(), new LinearLayout.LayoutParams(0, -2, 1));
-            brand.addView(ui.button("Playlists", false, this::playlistManager), ui.size(-2, -2));
-            TextView settings = ui.button(getString(R.string.settings), false, this::openSettings);
+            brand.addView(ui.chip("Playlists", false, this::playlistManager), ui.size(-2, -2));
+            TextView settings = ui.chip(getString(R.string.settings), false, this::openSettings);
             LinearLayout.LayoutParams settingsLayout = ui.size(-2, -2);
-            settingsLayout.setMarginStart(ui.dp(6));
+            settingsLayout.setMarginStart(ui.dp(8));
             brand.addView(settings, settingsLayout);
             content.addView(brand, ui.size(-1, -2));
-            ui.gap(content, 13);
-            content.addView(tabs(false), ui.size(-1, -2));
-            ui.gap(content, 18);
-        }
-        if (active != null) {
-            String playlistStatus = active.name();
-            if (wide) playlistStatus += "   /   " + (active.xtream() ? "XTREAM" : "M3U");
-            TextView eyebrow = ui.label(playlistStatus);
-            eyebrow.setSingleLine(true);
-            eyebrow.setEllipsize(TextUtils.TruncateAt.END);
-            content.addView(eyebrow, ui.size(-1, -2));
-            ui.gap(content, 7);
+            ui.gap(content, 14);
         }
         if (cast != null && cast.isCasting()) {
             content.addView(castBanner(), ui.size(-1, -2));
-            ui.gap(content, 10);
+            ui.gap(content, 12);
         }
         if (active == null) {
             addEmptyLibrary(content);
@@ -228,15 +222,23 @@ public final class MainActivity extends Activity {
         } else {
             renderLibrary(content, generation, position);
         }
+        if (!wide) {
+            shell.addView(ui.divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
+            LinearLayout bottom = ui.row();
+            bottom.setBackgroundColor(ui.rail);
+            ui.pad(bottom, 8, 6);
+            bottom.addView(tabs(false), ui.size(-1, -2));
+            shell.addView(bottom, ui.size(-1, -2));
+        }
     }
 
     private LinearLayout castBanner() {
         LinearLayout banner = ui.row();
-        banner.setBackground(ui.glass(13));
-        ui.pad(banner, 12, 7);
+        banner.setBackground(ui.shape(ui.selected, 14, ui.selectedOutline));
+        ui.pad(banner, 12, 8);
         String title = cast.title();
-        TextView label = ui.text(getString(R.string.cast_playing_on, cast.deviceName())
-                + (title.isEmpty() ? "" : "  ·  " + title), 14, ui.text, true);
+        TextView label = ui.text("●  " + getString(R.string.cast_playing_on, cast.deviceName())
+                + (title.isEmpty() ? "" : "  ·  " + title), 13, ui.text, true);
         label.setMaxLines(2);
         label.setEllipsize(TextUtils.TruncateAt.END);
         banner.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
@@ -244,12 +246,12 @@ public final class MainActivity extends Activity {
             CatalogIndex.Row row = castRow;
             CatalogIndex.Rows queue = castQueue;
             LinearLayout.LayoutParams layout = ui.size(-2, -2);
-            layout.setMarginStart(ui.dp(6));
-            banner.addView(ui.button("Controls", false, () -> open(row, queue)), layout);
+            layout.setMarginStart(ui.dp(8));
+            banner.addView(ui.chip("Controls", true, () -> open(row, queue)), layout);
         }
         LinearLayout.LayoutParams stopLayout = ui.size(-2, -2);
         stopLayout.setMarginStart(ui.dp(6));
-        banner.addView(ui.button("Stop", false, cast::disconnect), stopLayout);
+        banner.addView(ui.chip("Stop", false, cast::disconnect), stopLayout);
         return banner;
     }
 
@@ -269,15 +271,22 @@ public final class MainActivity extends Activity {
 
     private LinearLayout sidebar() {
         LinearLayout rail = ui.column();
-        rail.setBackground(ui.shape(ui.rail, 0, ui.outline));
-        rail.setPadding(ui.dp(24), ui.dp(28), ui.dp(22), ui.dp(24));
+        rail.setBackgroundColor(ui.rail);
+        rail.setPadding(ui.dp(18), ui.dp(24), ui.dp(18), ui.dp(20));
         rail.addView(wordmark(), ui.size(-1, -2));
-        ui.gap(rail, 38);
+        if (active != null) {
+            ui.gap(rail, 6);
+            TextView source = ui.text(active.name(), 12, ui.muted, false);
+            source.setSingleLine(true);
+            source.setEllipsize(TextUtils.TruncateAt.END);
+            rail.addView(source, ui.size(-1, -2));
+        }
+        ui.gap(rail, 28);
         rail.addView(ui.label("LIBRARY"), ui.size(-1, -2));
-        ui.gap(rail, 10);
+        ui.gap(rail, 8);
         rail.addView(tabs(true), ui.size(-1, -2));
         rail.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
-        rail.addView(ui.button("Manage playlists", false, this::playlistManager), ui.size(-1, -2));
+        rail.addView(ui.button("Playlists", false, this::playlistManager), ui.size(-1, -2));
         ui.gap(rail, 8);
         rail.addView(ui.button(getString(R.string.settings), false, this::openSettings), ui.size(-1, -2));
         return rail;
@@ -315,17 +324,19 @@ public final class MainActivity extends Activity {
         ui.gap(content, 18);
 
         LinearLayout display = settingsSection(content, R.string.settings_appearance);
+        LinearLayout choices = ui.row();
         for (Appearance choice : Appearance.values()) {
-            TextView control = ui.button(getString(choice.label), false, () -> {
+            TextView control = ui.button(getString(choice.label), choice == appearance, () -> {
                 if (choice == appearance) return;
                 choice.save(this);
                 recreate();
             });
-            control.setSelected(choice == appearance);
-            display.addView(control, ui.size(-1, -2));
-            if (choice == Appearance.AMOLED) ui.gap(display, 8);
+            LinearLayout.LayoutParams choiceLayout = new LinearLayout.LayoutParams(0, -2, 1);
+            if (choice == Appearance.LIGHT) choiceLayout.setMarginStart(ui.dp(10));
+            choices.addView(control, choiceLayout);
             if (tv && choice == appearance) control.requestFocus();
         }
+        display.addView(choices, ui.size(-1, -2));
         if (tv) {
             LinearLayout upload = settingsSection(content, R.string.settings_tv_upload);
             upload.addView(ui.text(getString(R.string.pair_mac, store.uploadAddress()), 16, ui.accent, true),
@@ -343,9 +354,9 @@ public final class MainActivity extends Activity {
 
     private LinearLayout settingsSection(LinearLayout content, int label) {
         LinearLayout panel = ui.column();
-        panel.setBackground(ui.glass(19));
-        ui.pad(panel, 16, 14);
-        TextView heading = ui.text(getString(label), 19, ui.text, true);
+        panel.setBackground(ui.card(16));
+        ui.pad(panel, 18, 16);
+        TextView heading = ui.text(getString(label), 16, ui.text, true);
         if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
         panel.addView(heading, ui.size(-1, -2));
         ui.gap(panel, 12);
@@ -373,21 +384,13 @@ public final class MainActivity extends Activity {
     private LinearLayout tabs(boolean vertical) {
         LinearLayout tabs = vertical ? ui.column() : ui.row();
         for (Tab item : Tab.values()) {
-            TextView button = ui.button(item.title, false, () -> {
+            View button = ui.navItem(item.title, item.icon, item == tab && show == null, vertical, () -> {
                 tab = item;
                 resetFilter();
                 render();
             });
-            button.setSelected(item == tab && show == null);
-            button.setMaxLines(1);
-            button.setHorizontalFadingEdgeEnabled(false);
-            if (!vertical) {
-                button.setTextSize(12);
-                button.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(8));
-            }
             LinearLayout.LayoutParams layout = vertical ? ui.size(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1);
-            if (vertical) layout.bottomMargin = ui.dp(7);
-            else if (item != Tab.FAVORITES) layout.rightMargin = ui.dp(5);
+            if (vertical) layout.bottomMargin = ui.dp(4);
             tabs.addView(button, layout);
         }
         return tabs;
@@ -428,27 +431,39 @@ public final class MainActivity extends Activity {
 
     private void renderLibrary(LinearLayout content, int generation, int position) {
         LinearLayout heading = ui.row();
-        TextView title = ui.text(show == null ? tab.title : Catalog.displayLabel(show.title()), wide ? 37 : 31, ui.text, true);
+        TextView title = ui.text(show == null ? tab.title : Catalog.displayLabel(show.title()), wide ? 30 : 24, ui.text, true);
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        if (show != null) heading.addView(ui.button("Back", false, () -> {
-            resetFilter();
-            render();
-        }), ui.size(-2, -2));
-        content.addView(heading, ui.size(-1, -2));
-        ui.gap(content, 6);
-        if (wide && show == null && tab != Tab.LIVE) {
-            content.addView(ui.text(tab.description, 15, ui.muted, false), ui.size(-1, -2));
+        if (show != null) {
+            heading.addView(ui.chip("‹ Back", false, () -> {
+                resetFilter();
+                render();
+            }), ui.size(-2, -2));
+        } else if (!wide && active != null) {
+            TextView source = ui.text(active.name(), 12, ui.muted, false);
+            source.setSingleLine(true);
+            source.setEllipsize(TextUtils.TruncateAt.END);
+            source.setMaxWidth(ui.dp(150));
+            heading.addView(source, ui.size(-2, -2));
         }
-        ui.gap(content, wide ? 15 : 7);
-        if (show == null) content.addView(toolsRow(), ui.size(-1, -2));
-        else {
+        content.addView(heading, ui.size(-1, -2));
+        ui.gap(content, wide ? 12 : 10);
+        if (show == null) {
+            if (wide) {
+                content.addView(toolsRow(), ui.size(-1, -2));
+            } else {
+                HorizontalScrollView scroller = new HorizontalScrollView(this);
+                scroller.setHorizontalScrollBarEnabled(false);
+                scroller.addView(toolsRow(), new ViewGroup.LayoutParams(-2, -2));
+                content.addView(scroller, ui.size(-1, -2));
+            }
+        } else {
             LinearLayout controls = ui.row();
-            controls.addView(ui.button(season == null ? "All seasons" : "Season " + season, false,
+            controls.addView(ui.chip(season == null ? "All seasons" : "Season " + season, season != null,
                     this::chooseSeason), ui.size(-2, -2));
             if (!seriesDetails.equals(PlaylistClient.Details.EMPTY)) {
-                TextView about = ui.button("Series details", false, this::showSeriesDetails);
+                TextView about = ui.chip("Series details", false, this::showSeriesDetails);
                 LinearLayout.LayoutParams spacing = ui.size(-2, -2);
                 spacing.leftMargin = ui.dp(8);
                 controls.addView(about, spacing);
@@ -565,15 +580,15 @@ public final class MainActivity extends Activity {
         if (posters) {
             GridView grid = new GridView(this);
             grid.setNumColumns(GridView.AUTO_FIT);
-            grid.setColumnWidth(ui.dp(wide ? 146 : 120));
-            grid.setHorizontalSpacing(ui.dp(8));
-            grid.setVerticalSpacing(ui.dp(8));
+            grid.setColumnWidth(ui.dp(wide ? 152 : 114));
+            grid.setHorizontalSpacing(ui.dp(12));
+            grid.setVerticalSpacing(ui.dp(16));
             grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
             list = grid;
         } else {
             ListView rowsView = new ListView(this);
             rowsView.setDivider(null);
-            rowsView.setDividerHeight(ui.dp(5));
+            rowsView.setDividerHeight(ui.dp(8));
             list = rowsView;
         }
         list.setId(resultListId);
@@ -668,23 +683,20 @@ public final class MainActivity extends Activity {
 
     private LinearLayout toolsRow() {
         LinearLayout tools = ui.row();
-        TextView categories = ui.button("Categories", false, this::categories);
+        String categoryLabel = group == null ? "Categories" : Catalog.displayLabel(group);
+        if (categoryLabel.length() > 18) categoryLabel = categoryLabel.substring(0, 17) + "…";
+        TextView categories = ui.chip(categoryLabel + " ▾", group != null, this::categories);
         defaultAction = categories;
         tools.addView(categories, ui.size(-2, -2));
-        TextView search = ui.button(searchOpen ? "Close search" : "Search", false, this::search);
-        TextView order = ui.button(sort == Catalog.Sort.ASCENDING ? "A–Z"
-                : sort == Catalog.Sort.DESCENDING ? "Z–A" : "Sort", false, this::sort);
-        TextView options = ui.button("Options", false, this::currentOptions);
+        TextView search = ui.chip(searchOpen ? "Close search" : "Search", searchOpen || !query.isEmpty(), this::search);
+        TextView order = ui.chip(sort == Catalog.Sort.ASCENDING ? "A–Z"
+                : sort == Catalog.Sort.DESCENDING ? "Z–A" : "Sort", sort != Catalog.Sort.PLAYLIST, this::sort);
+        TextView options = ui.chip("Options", false, this::currentOptions);
         for (TextView button : new TextView[]{search, order, options}) {
             LinearLayout.LayoutParams layout = ui.size(-2, -2);
-            layout.leftMargin = ui.dp(wide ? 10 : 5);
-            if (!wide) {
-                button.setTextSize(12);
-                button.setPadding(ui.dp(8), ui.dp(7), ui.dp(8), ui.dp(7));
-            }
+            layout.leftMargin = ui.dp(8);
             tools.addView(button, layout);
         }
-        if (!wide) categories.setTextSize(12);
         return tools;
     }
 
@@ -783,25 +795,25 @@ public final class MainActivity extends Activity {
         PosterCard() {
             super(MainActivity.this);
             setOrientation(VERTICAL);
-            ui.pad(this, 7, 7);
-            setBackground(ui.glass(12));
+            ui.pad(this, 2, 2);
             FrameLayout cover = new FrameLayout(MainActivity.this);
-            cover.setBackground(ui.shape(ui.selected, 9, ui.selectedOutline));
+            cover.setBackground(ui.shape(ui.surfaceHighlight, 12, ui.outline));
             cover.setClipToOutline(true);
-            placeholder = ui.text("", 30, ui.accent, true);
+            placeholder = ui.text("", 32, ui.accent, true);
             placeholder.setGravity(Gravity.CENTER);
             cover.addView(placeholder, new FrameLayout.LayoutParams(-1, -1));
             image = new ImageView(MainActivity.this);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             cover.addView(image, new FrameLayout.LayoutParams(-1, -1));
-            addView(cover, ui.size(-1, wide ? 156 : 140));
-            ui.gap(this, 5);
-            title = ui.text("", 14, ui.text, true);
+            addView(cover, ui.size(-1, wide ? 204 : 172));
+            ui.gap(this, 7);
+            title = ui.text("", 13.5f, ui.text, true);
             title.setLines(2);
             title.setEllipsize(TextUtils.TruncateAt.END);
             addView(title, ui.size(-1, -2));
-            category = ui.text("", 11, ui.muted, false);
+            ui.gap(this, 2);
+            category = ui.text("", 11.5f, ui.muted, false);
             category.setSingleLine(true);
             category.setEllipsize(TextUtils.TruncateAt.END);
             addView(category, ui.size(-1, -2));
@@ -815,42 +827,52 @@ public final class MainActivity extends Activity {
                     : name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT));
             title.setText(name);
             category.setText(entry == null ? "" : Catalog.displayLabel(entry.group()));
-            artwork.bind(image, entry == null || hidden ? "" : entry.artwork());
+            artwork.bind(image, entry == null || hidden ? "" : entry.artwork(), placeholder);
         }
     }
 
     private final class EntryRow extends LinearLayout {
         private final TextView tile, name, category, star;
+        private final ImageView logo;
 
         EntryRow() {
             super(MainActivity.this);
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
-            setMinimumHeight(ui.dp(wide ? 64 : 58));
-            ui.pad(this, 10, 6);
-            setBackground(ui.glass(12));
+            setMinimumHeight(ui.dp(wide ? 66 : 62));
+            ui.pad(this, 12, 9);
+            setBackground(ui.card(14));
+            FrameLayout badge = new FrameLayout(MainActivity.this);
+            badge.setBackground(ui.shape(ui.surfaceHighlight, 10, ui.outline));
+            badge.setClipToOutline(true);
             tile = ui.text("", 13, ui.accent, true);
             tile.setGravity(Gravity.CENTER);
-            tile.setBackground(ui.shape(ui.selected, 9, ui.selectedOutline));
-            addView(tile, ui.size(wide ? 47 : 39, 36));
+            badge.addView(tile, new FrameLayout.LayoutParams(-1, -1));
+            logo = new ImageView(MainActivity.this);
+            logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            ui.pad(logo, 4, 4);
+            logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            badge.addView(logo, new FrameLayout.LayoutParams(-1, -1));
+            addView(badge, ui.size(wide ? 50 : 44, wide ? 50 : 44));
             LinearLayout labels = ui.column();
-            labels.setPadding(ui.dp(12), 0, ui.dp(5), 0);
-            name = ui.text("", 16, ui.text, true);
-            category = ui.text("", 12, ui.muted, false);
+            labels.setPadding(ui.dp(13), 0, ui.dp(8), 0);
+            name = ui.text("", 15.5f, ui.text, true);
+            category = ui.text("", 12.5f, ui.muted, false);
             for (TextView text : new TextView[]{name, category}) {
                 text.setSingleLine();
                 text.setEllipsize(TextUtils.TruncateAt.END);
                 labels.addView(text, ui.size(-1, -2));
             }
             addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-            star = ui.text("", 19, ui.accent, true);
+            star = ui.text("", 18, ui.muted, true);
             star.setGravity(Gravity.CENTER);
-            addView(star, ui.size(27, -2));
+            addView(star, ui.size(28, -2));
         }
 
         void bind(Catalog.Entry entry) {
             if (entry == null) {
                 tile.setText("");
+                artwork.bind(logo, "", tile);
                 name.setText(R.string.loading_row);
                 category.setText("");
                 star.setText("");
@@ -859,9 +881,15 @@ public final class MainActivity extends Activity {
             boolean hidden = isLocked(entry.group()) && show == null;
             String monogram = entry.title().substring(0, entry.title().offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
             tile.setText(entry.number() > 0 ? String.format(Locale.ROOT, "%02d", entry.number()) : hidden ? "—" : monogram);
+            artwork.bind(logo, hidden ? "" : entry.artwork(), tile);
             name.setText(hidden ? "Locked title" : Catalog.displayLabel(entry.title()));
-            category.setText(Catalog.displayLabel(entry.group()));
-            star.setText(favorites.contains(entry.id()) && !hidden ? "★" : "›");
+            String subtitle = entry.number() > 0 && !hidden
+                    ? "Ch " + entry.number() + "  ·  " + Catalog.displayLabel(entry.group())
+                    : Catalog.displayLabel(entry.group());
+            category.setText(subtitle);
+            boolean starred = favorites.contains(entry.id()) && !hidden;
+            star.setText(starred ? "★" : "›");
+            star.setTextColor(starred ? ui.accent : ui.muted);
         }
     }
 
@@ -915,6 +943,10 @@ public final class MainActivity extends Activity {
 
     private void addSearchField(LinearLayout content) {
         searchInput = field(getString(R.string.search_hint), InputType.TYPE_CLASS_TEXT);
+        searchInput.setBackground(ui.shape(ui.surface, 14, ui.outline));
+        ui.pad(searchInput, 14, 10);
+        searchInput.setMinHeight(ui.dp(44));
+        searchInput.setTextSize(15);
         searchInput.setText(query);
         searchInput.setSelection(searchInput.length());
         searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);

@@ -3,7 +3,7 @@
     <string name="settings">Settings</string>
     <string name="settings_back">Back</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="appearance_amoled">AMOLED Dark</string>
+    <string name="appearance_amoled">Dark</string>
     <string name="appearance_light">Light</string>
     <string name="settings_tv_upload">TV playlist upload</string>
     <string name="settings_about">About SamPlay</string>

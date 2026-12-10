@@ -77,22 +77,22 @@ final class Playback {
         if (castPanel != null) root.removeView(castPanel);
         previousButton = nextButton = castButton = null;
         header = ui.column();
-        header.setBackground(ui.gradient(new int[]{activity.getColor(R.color.app_player_overlay_start),
-                activity.getColor(R.color.app_player_overlay_end)}, 13, ui.outline));
-        ui.pad(header, 12, 9);
+        header.setBackground(ui.scrim(activity.getColor(R.color.app_player_overlay_start),
+                activity.getColor(R.color.app_player_overlay_end)));
+        header.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(24));
         LinearLayout actions = ui.row();
-        TextView back = ui.button("‹ Back", false, close);
+        TextView back = ui.overlayButton("‹ Back", false, close);
         actions.addView(back, ui.size(-2, -2));
         actions.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1));
         if (cast != null) {
-            castButton = ui.button("Cast", false, this::chooseReceiver);
+            castButton = ui.overlayButton("Cast", false, this::chooseReceiver);
             castButton.setContentDescription("Cast to a TV");
             LinearLayout.LayoutParams castLayout = ui.size(-2, -2);
-            castLayout.rightMargin = ui.dp(5);
+            castLayout.rightMargin = ui.dp(6);
             actions.addView(castButton, castLayout);
         }
         if (favorite != null) {
-            TextView star = ui.button(starred ? "★" : "☆", false, () -> {});
+            TextView star = ui.overlayButton(starred ? "★" : "☆", false, () -> {});
             star.setContentDescription(starred ? "Remove favorite" : "Add favorite");
             star.setOnClickListener(button -> {
                 boolean added = favorite.toggle();
@@ -107,21 +107,21 @@ final class Playback {
             setNavigation(false, false);
         }
         header.addView(actions, ui.size(-1, -2));
-        ui.gap(header, 5);
-        TextView title = ui.text(Catalog.displayLabel(entry.title()), 20, ui.text, true);
+        ui.gap(header, 10);
+        TextView title = ui.text(Catalog.displayLabel(entry.title()), 20, 0xFFF8FAFC, true);
         title.setMaxLines(2);
         header.addView(title, ui.size(-1, -2));
+        ui.gap(header, 2);
         String label = entry.kind() == Catalog.Kind.LIVE ? "Channel " + entry.number() + "  ·  " : "";
-        TextView details = ui.text(label + Catalog.displayLabel(entry.group()), 13, ui.muted, false);
+        TextView details = ui.text(label + Catalog.displayLabel(entry.group()), 13, 0xB8FFFFFF, false);
         details.setMaxLines(1);
         header.addView(details, ui.size(-1, -2));
         FrameLayout.LayoutParams top = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
-        top.setMargins(ui.dp(14), ui.dp(12), ui.dp(14), 0);
         root.addView(header, top);
 
         error = ui.column();
-        error.setBackground(ui.glass(16));
-        ui.pad(error, 19, 16);
+        error.setBackground(ui.card(20));
+        ui.pad(error, 20, 18);
         error.addView(ui.text("Could not play this stream", 18, ui.text, true));
         ui.gap(error, 7);
         error.addView(ui.text("Check the stream or try again.", 14, ui.muted, false));
@@ -151,8 +151,8 @@ final class Playback {
 
     private void buildCastPanel() {
         castPanel = ui.column();
-        castPanel.setBackground(ui.glass(16));
-        ui.pad(castPanel, 19, 16);
+        castPanel.setBackground(ui.card(20));
+        ui.pad(castPanel, 20, 18);
         castTitle = ui.text("", 18, ui.text, true);
         castTitle.setMaxLines(2);
         castPanel.addView(castTitle, ui.size(-1, -2));
@@ -335,10 +335,10 @@ final class Playback {
     }
 
     private TextView addAction(LinearLayout row, String text, String label, Runnable action) {
-        TextView button = ui.button(text, false, action);
+        TextView button = ui.overlayButton(text, false, action);
         button.setContentDescription(label);
-        LinearLayout.LayoutParams layout = ui.size(46, -2);
-        layout.leftMargin = ui.dp(5);
+        LinearLayout.LayoutParams layout = ui.size(44, -2);
+        layout.leftMargin = ui.dp(6);
         row.addView(button, layout);
         return button;
     }
