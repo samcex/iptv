@@ -151,7 +151,7 @@ export default {
       return new Response(PAGE, {headers: {
         'Content-Type': 'text/html; charset=utf-8', 'Referrer-Policy': 'no-referrer',
         'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
       }});
     }
     if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname === '/download') {

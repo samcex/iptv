@@ -223,19 +223,20 @@ public final class MainActivity extends Activity {
             renderLibrary(content, generation, position);
         }
         if (!wide) {
-            shell.addView(ui.divider(), new LinearLayout.LayoutParams(-1, ui.dp(1)));
-            LinearLayout bottom = ui.row();
-            bottom.setBackgroundColor(ui.rail);
-            ui.pad(bottom, 8, 6);
-            bottom.addView(tabs(false), ui.size(-1, -2));
-            shell.addView(bottom, ui.size(-1, -2));
+            LinearLayout dock = ui.row();
+            dock.setBackground(ui.liquidDock());
+            ui.pad(dock, 6, 5);
+            dock.addView(tabs(false), ui.size(-1, -2));
+            LinearLayout.LayoutParams dockLayout = ui.size(-1, -2);
+            dockLayout.setMargins(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(10));
+            shell.addView(dock, dockLayout);
         }
     }
 
     private LinearLayout castBanner() {
         LinearLayout banner = ui.row();
-        banner.setBackground(ui.shape(ui.selected, 14, ui.selectedOutline));
-        ui.pad(banner, 12, 8);
+        banner.setBackground(ui.liquidGlass(18, true));
+        ui.pad(banner, 14, 9);
         String title = cast.title();
         TextView label = ui.text("●  " + getString(R.string.cast_playing_on, cast.deviceName())
                 + (title.isEmpty() ? "" : "  ·  " + title), 13, ui.text, true);

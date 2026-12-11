@@ -1,106 +1,314 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Send an M3U or Xtream playlist to SamPlay on your Android TV.">
-<title>Send a playlist · SamPlay</title>
+<meta name="description" content="Send an M3U or Xtream playlist to SamPlay on your Android TV, or download the SamPlay APK.">
+<meta name="theme-color" content="#08090a">
+<title>SamPlay — Liquid Glass IPTV</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-:root{color-scheme:dark;background:#0a0d14;color:#f8fafc;font:16px system-ui,sans-serif;--muted:#94a3b8;--line:rgba(255,255,255,.12);--accent:#4f8cff;--surface:#151b27}
+:root{
+  --bg:#fbfbfc;--fg:#0b0b0c;--muted:#f3f3f5;--muted-fg:#66666e;--faint:#8a8a93;
+  --border:rgba(0,0,0,.08);--rail:rgba(10,20,40,.08);--node:rgba(10,20,40,.18);
+  --glass-bg:linear-gradient(155deg,rgba(255,255,255,.78),rgba(255,255,255,.46));
+  --glass-rim:rgba(255,255,255,.92);--glass-edge:rgba(10,20,40,.11);
+  --glass-shadow:0 16px 40px -16px rgba(10,20,40,.14),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(10,20,40,.05);
+  --pill-primary-bg:#0b0b0c;--pill-primary-fg:#fbfbfc;
+  --input-bg:rgba(255,255,255,.72);--orb-a:rgba(120,165,255,.22);--orb-b:rgba(180,150,255,.16);
+}
+html.dark{
+  --bg:#08090a;--fg:#f4f4f5;--muted:#131416;--muted-fg:#8e8f98;--faint:#686972;
+  --border:rgba(255,255,255,.08);--rail:rgba(220,230,255,.085);--node:rgba(220,230,255,.24);
+  --glass-bg:linear-gradient(155deg,rgba(255,255,255,.085),rgba(255,255,255,.025));
+  --glass-rim:rgba(255,255,255,.24);--glass-edge:rgba(255,255,255,.09);
+  --glass-shadow:0 24px 60px -20px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.26),inset 0 -1px 0 rgba(255,255,255,.05);
+  --pill-primary-bg:#f4f4f5;--pill-primary-fg:#08090a;
+  --input-bg:rgba(255,255,255,.04);--orb-a:rgba(130,175,255,.14);--orb-b:rgba(170,140,255,.10);
+}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at top left,#18243d 0,transparent 34rem),#0a0d14;min-height:100vh}
-main{max-width:72rem;padding:clamp(1.25rem,5vw,4.3rem);margin:auto}
-header{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:clamp(2rem,7vw,4.2rem)}
-.brand{display:flex;align-items:center;gap:.65rem;font-size:1.125rem;font-weight:720;color:#f8fafc}
-.mark{display:inline-grid;grid-template-columns:repeat(3,4px);align-items:end;gap:3px;height:20px}
-.mark i{border-radius:1px;background:var(--accent);height:9px}
-.mark i:nth-child(2){height:18px}.mark i:nth-child(3){height:13px}
-.dl-pill{display:inline-flex;align-items:center;gap:.45rem;padding:.55rem 1rem;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:#f8fafc;text-decoration:none;font-size:.9rem;font-weight:620;white-space:nowrap}
-.dl-pill:hover{border-color:var(--accent);color:#fff}
-.layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.05fr);gap:clamp(2rem,6vw,5rem);align-items:start}
-h1{font-size:clamp(2.8rem,6vw,4.65rem);line-height:.98;letter-spacing:-.07em;margin:0 0 1.25rem;max-width:10ch}
-p{line-height:1.55;color:var(--muted);margin:.6rem 0 1.2rem}
-.steps{list-style:none;padding:0;margin:2rem 0 0;max-width:26rem;border-top:1px solid var(--line)}
-.steps li{display:flex;gap:.8rem;padding:.8rem 0;border-bottom:1px solid var(--line);align-items:baseline;line-height:1.45}
-.steps li::before{content:'•';color:var(--accent)}
-.download-box{margin-top:2rem;max-width:26rem;padding:1.15rem 1.25rem;background:var(--surface);border:1px solid var(--line);border-radius:1rem;display:grid;gap:.75rem}
-.download-box h3{margin:0;font-size:1rem}
-.download-box p{margin:0;font-size:.9rem}
-.download-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-top:.15rem}
-.btn-link{display:inline-flex;align-items:center;justify-content:center;padding:.65rem 1.15rem;border-radius:999px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;font-size:.95rem}
-.btn-link:hover{background:#3874e8}
-.text-link{color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:600}
-.text-link:hover{color:#f8fafc}
-form{background:var(--surface);border:1px solid var(--line);border-radius:1.15rem;padding:clamp(1rem,3vw,1.75rem);display:grid;gap:1.05rem}
-h2{margin:0 0 .2rem;font-size:1.15rem}
+body{
+  margin:0;background:var(--bg);color:var(--fg);
+  font:400 15px/1.55 'Geist',system-ui,-apple-system,sans-serif;
+  min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+}
+.ambient{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(52rem 34rem at 18% 8%,var(--orb-a),transparent 65%),
+    radial-gradient(46rem 32rem at 85% 24%,var(--orb-b),transparent 65%);
+}
+.band{position:relative;z-index:1;border-bottom:1px solid var(--rail)}
+.band:last-child{border-bottom:0}
+.frame{
+  position:relative;margin:0 auto;width:calc(100% - 2rem);max-width:1160px;
+  border-left:1px solid var(--rail);border-right:1px solid var(--rail);
+}
+@media(min-width:640px){.frame{width:calc(100% - 3rem)}}
+.rivet{
+  position:absolute;z-index:3;width:7px;height:7px;border-radius:2px;
+  background:var(--bg);box-shadow:0 0 0 1px var(--node);pointer-events:none;
+}
+.rivet.tl{left:-0.5px;top:-0.5px;transform:translate(-50%,-50%)}
+.rivet.tr{right:-0.5px;top:-0.5px;transform:translate(50%,-50%)}
+.rivet.bl{left:-0.5px;bottom:-0.5px;transform:translate(-50%,50%)}
+.rivet.br{right:-0.5px;bottom:-0.5px;transform:translate(50%,50%)}
+
+/* Liquid Glass surface */
+.glass{
+  position:relative;overflow:hidden;
+  background:var(--glass-bg);
+  border:1px solid var(--glass-edge);
+  box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);
+  backdrop-filter:blur(24px) saturate(180%);
+}
+.glass::before{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(24rem 14rem at var(--mx,30%) var(--my,0%),rgba(255,255,255,.16),transparent 60%);
+  opacity:.85;transition:opacity .25s ease;
+}
+
+/* Header */
+.nav{
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:.9rem 1.5rem;
+}
+@media(min-width:640px){.nav{padding:1rem 2.25rem}}
+.brand{
+  display:inline-flex;align-items:center;gap:.65rem;
+  font:600 1rem/1 'Geist',sans-serif;letter-spacing:-.02em;color:var(--fg);text-decoration:none;
+}
+.mark{display:inline-grid;grid-template-columns:repeat(3,3.5px);align-items:end;gap:2.5px;height:18px}
+.mark i{border-radius:99px;background:var(--fg);height:8px}
+.mark i:nth-child(2){height:16px}.mark i:nth-child(3){height:12px}
+.nav-actions{display:flex;align-items:center;gap:.55rem}
+
+.pill{
+  display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
+  height:36px;padding:0 1rem;border-radius:999px;font:500 .85rem/1 'Geist',sans-serif;
+  text-decoration:none;color:var(--fg);cursor:pointer;transition:transform .16s ease,opacity .16s ease;
+}
+.pill:active{transform:scale(.97)}
+.pill.primary{
+  background:var(--pill-primary-bg);color:var(--pill-primary-fg);border:1px solid transparent;
+  box-shadow:0 8px 24px -8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.pill.primary:hover{opacity:.92}
+.pill.ghost{background:var(--glass-bg);border:1px solid var(--glass-edge);box-shadow:inset 0 1px 0 var(--glass-rim)}
+.pill.ghost:hover{border-color:var(--node)}
+
+/* Main split layout */
+.stage{
+  display:grid;grid-template-columns:1fr;
+}
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}}
+.pane{padding:2.25rem 1.5rem}
+@media(min-width:640px){.pane{padding:3.25rem 2.5rem}}
+.pane-right{border-top:1px solid var(--rail)}
+@media(min-width:900px){.pane-right{border-top:0;border-left:1px solid var(--rail)}}
+
+.eyebrow{
+  display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .8rem;border-radius:999px;
+  font:500 .75rem/1 'Geist Mono',ui-monospace,monospace;letter-spacing:.02em;color:var(--muted-fg);
+  margin-bottom:1.35rem;
+}
+.eyebrow i{width:6px;height:6px;border-radius:99px;background:var(--fg);display:inline-block}
+
+h1{
+  font:400 clamp(2.5rem,5.2vw,4rem)/1.02 'Cal Sans','Geist',sans-serif;
+  letter-spacing:-.03em;margin:0 0 1rem;max-width:12ch;
+}
+.lead{color:var(--muted-fg);font-size:1rem;max-width:38ch;margin:0 0 2rem}
+
+.steps{list-style:none;padding:0;margin:0 0 2rem;border-top:1px solid var(--rail)}
+.steps li{
+  display:grid;grid-template-columns:28px 1fr;gap:.65rem;align-items:baseline;
+  padding:.85rem 0;border-bottom:1px solid var(--rail);color:var(--muted-fg);font-size:.93rem;
+}
+.steps li span{font:500 .76rem/1 'Geist Mono',monospace;color:var(--faint)}
+.steps strong{color:var(--fg);font-weight:500}
+
+.dl-card{border-radius:1.25rem;padding:1.25rem 1.35rem;display:grid;gap:.65rem}
+.dl-card h3{margin:0;font:500 .95rem/1.3 'Geist',sans-serif;letter-spacing:-.01em}
+.dl-card p{margin:0;font-size:.87rem;color:var(--muted-fg)}
+.dl-row{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-top:.3rem}
+.mono-link{
+  font:500 .8rem/1 'Geist Mono',monospace;color:var(--muted-fg);text-decoration:none;
+}
+.mono-link:hover{color:var(--fg)}
+
+/* Upload Form Card */
+.form-card{border-radius:1.5rem;padding:1.6rem}
+@media(min-width:640px){.form-card{padding:2rem}}
+.form-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.25rem}
+.form-head h2{margin:0;font:500 1.05rem/1.2 'Geist',sans-serif;letter-spacing:-.01em}
+.badge-mono{
+  font:500 .72rem/1 'Geist Mono',monospace;color:var(--muted-fg);
+  padding:.3rem .65rem;border-radius:999px;border:1px solid var(--border);
+}
+form{display:grid;gap:1rem}
 label,fieldset{display:grid;gap:.4rem}
-label{font-weight:620}
-fieldset{border:0;padding:0;margin:0;gap:1.05rem}
-.field-help{color:var(--muted);font-weight:400;font-size:.875rem;line-height:1.35}
+label{font:500 .85rem/1.2 'Geist',sans-serif;color:var(--fg)}
+fieldset{border:0;padding:0;margin:0;gap:1rem}
+.field-help{color:var(--faint);font-weight:400;font-size:.78rem}
 .devices{display:grid;grid-template-columns:1.15fr 1fr;gap:.75rem}
-input,select,button{font:inherit;border-radius:.7rem;padding:.63rem .75rem;min-height:2.9rem;width:100%}
-input,select{border:1px solid var(--line);background:#0d121d;color:inherit}
-select{appearance:none;padding-right:2.2rem;background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%);background-position:calc(100% - 1.1rem) 55%,calc(100% - .8rem) 55%;background-size:.3rem .3rem;background-repeat:no-repeat}
-input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button{background:var(--accent);color:#fff;border:0;border-radius:999px;font-weight:760;cursor:pointer;margin-top:.2rem}
-button:hover{background:#3874e8}
-button:disabled{opacity:.65;cursor:wait}
-.notice{padding:.75rem;margin:0;background:#292745;border-radius:.65rem}
-.notice.error{background:#402739;color:#ffd7e7}
+@media(max-width:440px){.devices{grid-template-columns:1fr}}
+
+input,select{
+  font:400 .93rem/1.2 'Geist',sans-serif;
+  border-radius:.85rem;padding:.72rem .9rem;min-height:2.85rem;width:100%;
+  border:1px solid var(--border);background:var(--input-bg);color:var(--fg);
+  transition:border-color .16s ease,box-shadow .16s ease;
+}
+input[name="mac"],input[name="code"]{font-family:'Geist Mono',monospace;letter-spacing:.03em}
+select{
+  appearance:none;padding-right:2.2rem;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted-fg) 50%),linear-gradient(135deg,var(--muted-fg) 50%,transparent 50%);
+  background-position:calc(100% - 1.15rem) 54%,calc(100% - .85rem) 54%;
+  background-size:.3rem .3rem;background-repeat:no-repeat;
+}
+input:focus,select:focus{outline:none;border-color:var(--node);box-shadow:0 0 0 3px var(--rail)}
+.submit{
+  width:100%;height:46px;border-radius:999px;border:0;margin-top:.25rem;
+  background:var(--pill-primary-bg);color:var(--pill-primary-fg);
+  font:500 .93rem/1 'Geist',sans-serif;cursor:pointer;
+  box-shadow:0 12px 28px -12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.3);
+  transition:transform .16s ease,opacity .16s ease;
+}
+.submit:hover{opacity:.92}
+.submit:active{transform:scale(.985)}
+.submit:disabled{opacity:.55;cursor:wait}
+.notice{
+  padding:.75rem .95rem;margin:0;border-radius:.85rem;font-size:.88rem;
+  background:var(--muted);border:1px solid var(--border);color:var(--fg);
+}
+.notice.error{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.3);color:#fca5a5}
+html:not(.dark) .notice.error{color:#b91c1c}
 [hidden]{display:none!important}
-@media(max-width:780px){.layout{grid-template-columns:1fr}.steps{margin-top:1.2rem}header{margin-bottom:1.7rem}h1{max-width:none}}
-@media(max-width:390px){.devices{grid-template-columns:1fr}}
+
+/* Footer */
+.foot{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;
+  padding:1.25rem 1.5rem;font-size:.8rem;color:var(--faint);
+}
+@media(min-width:640px){.foot{padding:1.25rem 2.25rem}}
+.foot .mono{font-family:'Geist Mono',monospace}
 </style>
 </head>
 <body>
-<main>
-<header>
-  <span class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SamPlay</span>
-  <a class="dl-pill" href="/download">↓ Download APK</a>
-</header>
-<div class="layout">
-<section>
-  <h1>Send a playlist to your TV</h1>
-  <p>Transfer an M3U link or Xtream Codes login from your phone or computer.</p>
-  <ul class="steps">
-    <li>On the TV, open <strong>Add playlist → Upload from website.</strong></li>
-    <li>Enter the MAC address and pairing code shown on the TV.</li>
-    <li>Send your playlist and confirm the import on the TV.</li>
-  </ul>
-  <div class="download-box">
-    <h3>Get SamPlay for Android</h3>
-    <p>One APK installs on Android phones, tablets, and Android TV (Android 7.0+).</p>
-    <div class="download-actions">
-      <a class="btn-link" href="/download">Download latest APK</a>
-      <a class="text-link" href="https://github.com/samcex/samplay/releases" target="_blank" rel="noopener">All releases →</a>
+<div class="ambient" aria-hidden="true"></div>
+
+<header class="band">
+  <div class="frame nav">
+    <i class="rivet bl" aria-hidden="true"></i>
+    <i class="rivet br" aria-hidden="true"></i>
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      SamPlay
+    </a>
+    <div class="nav-actions">
+      <button type="button" class="pill ghost" id="theme-toggle" aria-label="Toggle theme">Light</button>
+      <a class="pill primary" href="/download">↓ Download APK</a>
     </div>
   </div>
-</section>
-<form id="upload" autocomplete="off">
-  <h2>Playlist details</h2>
-  <div class="devices">
-    <label>TV MAC address<input id="mac" name="mac" type="text" placeholder="02:AB:CD:12:34:56" autocapitalize="characters" spellcheck="false" required maxlength="17"></label>
-    <label>Pairing code<input id="code" name="code" type="text" placeholder="8 characters" autocapitalize="characters" spellcheck="false" required maxlength="9"></label>
+</header>
+
+<main class="band">
+  <div class="frame stage">
+    <i class="rivet bl" aria-hidden="true"></i>
+    <i class="rivet br" aria-hidden="true"></i>
+
+    <section class="pane">
+      <span class="eyebrow glass"><i></i>BUILT BY SAMCEX</span>
+      <h1>Send a playlist to your TV.</h1>
+      <p class="lead">Transfer an M3U link or Xtream Codes login from your phone or computer with end-to-end encryption.</p>
+
+      <ol class="steps">
+        <li><span>01</span><div>On Android TV, open <strong>Add playlist → Upload from website</strong>.</div></li>
+        <li><span>02</span><div>Enter the <strong>MAC address</strong> and 8-character <strong>pairing code</strong>.</div></li>
+        <li><span>03</span><div>Send your playlist and confirm the import on your TV.</div></li>
+      </ol>
+
+      <div class="glass dl-card">
+        <h3>Get SamPlay for Android &amp; Android TV</h3>
+        <p>One lightweight APK for Android 7.0+ phones, tablets, and Android TV with Google Cast, DLNA, and AirPlay.</p>
+        <div class="dl-row">
+          <a class="pill primary" href="/download">Download latest APK</a>
+          <a class="mono-link" href="https://github.com/samcex/samplay/releases" target="_blank" rel="noopener">All releases →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane pane-right">
+      <div class="glass form-card" id="card">
+        <div class="form-head">
+          <h2>Playlist details</h2>
+          <span class="badge-mono">RSA-OAEP · AES-GCM</span>
+        </div>
+        <form id="upload" autocomplete="off">
+          <div class="devices">
+            <label>TV MAC address
+              <input id="mac" name="mac" type="text" placeholder="02:AB:CD:12:34:56" autocapitalize="characters" spellcheck="false" required maxlength="17">
+            </label>
+            <label>Pairing code
+              <input id="code" name="code" type="text" placeholder="8 characters" autocapitalize="characters" spellcheck="false" required maxlength="9">
+            </label>
+          </div>
+          <label>Playlist type
+            <select id="type"><option value="m3u">M3U link</option><option value="xtream">Xtream Codes</option></select>
+          </label>
+          <label>Playlist name <span class="field-help">Optional</span>
+            <input id="name" type="text" maxlength="150" placeholder="Living Room TV">
+          </label>
+          <label><span id="address-label">M3U playlist URL</span>
+            <input id="address" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="12000" required placeholder="https://example.com/playlist.m3u">
+          </label>
+          <fieldset id="credentials" hidden disabled>
+            <label>Username<input id="username" type="text" autocapitalize="none" spellcheck="false" maxlength="1000" required></label>
+            <label>Password<input id="password" type="password" maxlength="1000" required></label>
+          </fieldset>
+          <p class="notice" id="notice" role="status" hidden></p>
+          <button type="submit" class="submit" id="send">Send to TV</button>
+        </form>
+      </div>
+    </section>
   </div>
-  <label>Playlist type
-    <select id="type"><option value="m3u">M3U link</option><option value="xtream">Xtream Codes</option></select>
-  </label>
-  <label>Playlist name <span class="field-help">Optional</span><input id="name" type="text" maxlength="150"></label>
-  <label><span id="address-label">M3U playlist URL</span>
-    <input id="address" type="text" inputmode="url" autocapitalize="none" spellcheck="false" maxlength="12000" required>
-  </label>
-  <fieldset id="credentials" hidden disabled>
-    <label>Username<input id="username" type="text" autocapitalize="none" spellcheck="false" maxlength="1000" required></label>
-    <label>Password<input id="password" type="password" maxlength="1000" required></label>
-  </fieldset>
-  <p class="notice" id="notice" role="status" hidden></p>
-  <button type="submit" id="send">Send to TV</button>
-</form>
-</div>
 </main>
+
+<footer class="band">
+  <div class="frame foot">
+    <span>SamPlay is a media player only and does not provide channels or playlists.</span>
+    <span class="mono">Built by samcex · Android &amp; Android TV</span>
+  </div>
+</footer>
+
 <script>
 const byId = (id) => document.getElementById(id);
 const form = byId('upload');
+const html = document.documentElement;
+const themeBtn = byId('theme-toggle');
+
+function applyTheme(dark) {
+  html.classList.toggle('dark', dark);
+  themeBtn.textContent = dark ? 'Light' : 'Dark';
+  try { localStorage.setItem('samplay-theme', dark ? 'dark' : 'light'); } catch {}
+}
+try {
+  const saved = localStorage.getItem('samplay-theme');
+  if (saved === 'light') applyTheme(false);
+} catch {}
+themeBtn.addEventListener('click', () => applyTheme(!html.classList.contains('dark')));
+
+// Interactive Liquid Glass specular highlight tracking
+document.querySelectorAll('.glass').forEach((el) => {
+  el.addEventListener('pointermove', (e) => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+    el.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+  });
+});
+
 const macFromQr = new URLSearchParams(location.search).get('mac');
 if (/^02(?::[0-9A-F]{2}){5}$/i.test(macFromQr || '')) {
   byId('mac').value = macFromQr;
@@ -111,6 +319,7 @@ function setFields() {
   byId('credentials').hidden = !xtream;
   byId('credentials').disabled = !xtream;
   byId('address-label').textContent = xtream ? 'Server URL' : 'M3U playlist URL';
+  byId('address').placeholder = xtream ? 'http://provider.example:8080' : 'https://example.com/playlist.m3u';
 }
 byId('type').addEventListener('change', setFields);
 setFields();
@@ -123,7 +332,6 @@ async function post(path, body) {
   if (!response.ok) throw new Error(result.error);
   return result;
 }
-
 function encodeBase64(bytes) {
   let text = '';
   for (const byte of new Uint8Array(bytes)) text += String.fromCharCode(byte);

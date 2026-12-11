@@ -100,6 +100,34 @@ final class Ui {
         return line;
     }
 
+    /** Translucent Liquid Glass surface with top specular sheen and refractive rim. */
+    Drawable liquidGlass(int radiusDp, boolean elevated) {
+        if (dark) {
+            int topFill = elevated ? 0x28FFFFFF : 0x17FFFFFF;
+            int botFill = elevated ? 0x10FFFFFF : 0x09FFFFFF;
+            int sheen = elevated ? 0x33FFFFFF : 0x1CFFFFFF;
+            int rimTop = elevated ? 0x5EFFFFFF : 0x3BFFFFFF;
+            int rimBot = elevated ? 0x1CFFFFFF : 0x12FFFFFF;
+            return new LiquidGlassDrawable(dp(radiusDp), dp(1), topFill, botFill, sheen, rimTop, rimBot);
+        }
+        int topFill = elevated ? 0xEBFFFFFF : 0xCCFFFFFF;
+        int botFill = elevated ? 0xC4F4F5FA : 0xA8F1F2F7;
+        int sheen = 0xCCFFFFFF;
+        int rimTop = 0xFFFFFFFF;
+        int rimBot = 0x1F0A1428;
+        return new LiquidGlassDrawable(dp(radiusDp), dp(1), topFill, botFill, sheen, rimTop, rimBot);
+    }
+
+    /** Floating Liquid Glass dock capsule for the phone bottom navigation bar. */
+    Drawable liquidDock() {
+        if (dark) {
+            return new LiquidGlassDrawable(dp(30), dp(1), 0xE614161A, 0xF00B0C0E,
+                    0x2AFFFFFF, 0x4DFFFFFF, 0x18FFFFFF);
+        }
+        return new LiquidGlassDrawable(dp(30), dp(1), 0xEBFFFFFF, 0xDCF3F4F8,
+                0xD8FFFFFF, 0xFFFFFFFF, 0x240A1428);
+    }
+
     TextView button(String title, boolean primary, Runnable action) {
         TextView view = text(title, 14, primary ? onAccent : text, true);
         pad(view, 16, 11);
@@ -113,10 +141,10 @@ final class Ui {
                 shape(primary ? accentPressed : controlFocus, 22, accent, 2));
         background.addState(new int[]{android.R.attr.state_focused},
                 shape(primary ? accentPressed : controlFocus, 22, accent, 2));
-        background.addState(new int[]{android.R.attr.state_selected}, shape(selected, 22, selectedOutline));
+        background.addState(new int[]{android.R.attr.state_selected}, liquidGlass(22, true));
         background.addState(new int[]{}, primary
                 ? shape(accent, 22, Color.TRANSPARENT, 0)
-                : shape(surface, 22, outline));
+                : liquidGlass(22, false));
         view.setBackground(background);
         int actionText = primary ? onAccent : text;
         view.setTextColor(new ColorStateList(new int[][]{
@@ -127,10 +155,10 @@ final class Ui {
         return view;
     }
 
-    /** Compact pill chip for filter toolbars and header actions. */
+    /** Compact Liquid Glass pill chip for filter toolbars and header actions. */
     TextView chip(String title, boolean active, Runnable action) {
         TextView view = text(title, 13, active ? accent : text, true);
-        pad(view, 13, 8);
+        pad(view, 14, 8);
         view.setGravity(Gravity.CENTER);
         view.setMinHeight(dp(36));
         view.setSingleLine(true);
@@ -140,8 +168,8 @@ final class Ui {
         StateListDrawable background = new StateListDrawable();
         background.addState(new int[]{android.R.attr.state_pressed}, shape(controlFocus, 18, accent, 2));
         background.addState(new int[]{android.R.attr.state_focused}, shape(controlFocus, 18, accent, 2));
-        background.addState(new int[]{android.R.attr.state_selected}, shape(selected, 18, selectedOutline));
-        background.addState(new int[]{}, shape(surface, 18, outline));
+        background.addState(new int[]{android.R.attr.state_selected}, liquidGlass(18, true));
+        background.addState(new int[]{}, liquidGlass(18, false));
         view.setBackground(background);
         view.setTextColor(new ColorStateList(new int[][]{
                 {android.R.attr.state_pressed}, {android.R.attr.state_focused},
@@ -151,13 +179,10 @@ final class Ui {
         return view;
     }
 
-    /** Translucent dark pill button for full-screen video overlays regardless of app theme. */
+    /** Translucent Liquid Glass pill button for full-screen video overlays regardless of theme. */
     TextView overlayButton(String title, boolean primary, Runnable action) {
-        int white = 0xFFF8FAFC;
-        int fill = primary ? accent : 0x99000000;
-        int fillPressed = primary ? accentPressed : 0xCC24242A;
-        int rim = primary ? Color.TRANSPARENT : 0x38FFFFFF;
-        TextView view = text(title, 13, white, true);
+        int fg = primary ? 0xFF08090A : 0xFFF4F4F5;
+        TextView view = text(title, 13, fg, true);
         pad(view, 14, 9);
         view.setGravity(Gravity.CENTER);
         view.setMinHeight(dp(40));
@@ -165,15 +190,20 @@ final class Ui {
         view.setFocusable(true);
         view.setClickable(true);
         StateListDrawable background = new StateListDrawable();
-        background.addState(new int[]{android.R.attr.state_pressed}, shape(fillPressed, 20, accent, 2));
-        background.addState(new int[]{android.R.attr.state_focused}, shape(fillPressed, 20, accent, 2));
-        background.addState(new int[]{}, shape(fill, 20, rim, primary ? 0 : 1));
+        background.addState(new int[]{android.R.attr.state_pressed},
+                shape(primary ? 0xFFD4D4D8 : 0x55FFFFFF, 20, 0xFFF4F4F5, 2));
+        background.addState(new int[]{android.R.attr.state_focused},
+                shape(primary ? 0xFFD4D4D8 : 0x55FFFFFF, 20, 0xFFF4F4F5, 2));
+        background.addState(new int[]{}, primary
+                ? shape(0xFFF4F4F5, 20, Color.TRANSPARENT, 0)
+                : new LiquidGlassDrawable(dp(20), dp(1), 0x8C181A1F, 0x780B0C0E,
+                        0x30FFFFFF, 0x59FFFFFF, 0x1AFFFFFF));
         view.setBackground(background);
         view.setOnClickListener(ignored -> action.run());
         return view;
     }
 
-    /** Navigation item: clean borderless sidebar pill (wide/TV) or icon+label bottom tab (phone). */
+    /** Navigation item: Liquid Glass sidebar pill (wide/TV) or floating dock capsule tab (phone). */
     View navItem(String title, String icon, boolean active, boolean vertical, Runnable action) {
         if (vertical) {
             TextView view = text(icon + "   " + title, 14, active ? accent : muted, true);
@@ -185,10 +215,10 @@ final class Ui {
             view.setClickable(true);
             view.setSelected(active);
             StateListDrawable background = new StateListDrawable();
-            background.addState(new int[]{android.R.attr.state_pressed}, shape(controlFocus, 12, accent, 2));
-            background.addState(new int[]{android.R.attr.state_focused}, shape(controlFocus, 12, accent, 2));
-            background.addState(new int[]{android.R.attr.state_selected}, shape(selected, 12, Color.TRANSPARENT, 0));
-            background.addState(new int[]{}, shape(Color.TRANSPARENT, 12, Color.TRANSPARENT, 0));
+            background.addState(new int[]{android.R.attr.state_pressed}, shape(controlFocus, 14, accent, 2));
+            background.addState(new int[]{android.R.attr.state_focused}, shape(controlFocus, 14, accent, 2));
+            background.addState(new int[]{android.R.attr.state_selected}, liquidGlass(14, true));
+            background.addState(new int[]{}, shape(Color.TRANSPARENT, 14, Color.TRANSPARENT, 0));
             view.setBackground(background);
             view.setTextColor(new ColorStateList(new int[][]{
                     {android.R.attr.state_pressed}, {android.R.attr.state_focused},
@@ -199,23 +229,22 @@ final class Ui {
         }
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
-        pad(item, 4, 6);
+        pad(item, 4, 7);
         item.setFocusable(true);
         item.setClickable(true);
         item.setSelected(active);
         StateListDrawable background = new StateListDrawable();
-        background.addState(new int[]{android.R.attr.state_pressed}, shape(focusOverlay, 14, Color.TRANSPARENT, 0));
-        background.addState(new int[]{android.R.attr.state_focused}, shape(focusOverlay, 14, accent, 1));
-        background.addState(new int[]{}, shape(Color.TRANSPARENT, 14, Color.TRANSPARENT, 0));
+        background.addState(new int[]{android.R.attr.state_pressed}, shape(focusOverlay, 22, Color.TRANSPARENT, 0));
+        background.addState(new int[]{android.R.attr.state_focused}, shape(focusOverlay, 22, accent, 1));
+        background.addState(new int[]{android.R.attr.state_selected}, liquidGlass(22, true));
+        background.addState(new int[]{}, shape(Color.TRANSPARENT, 22, Color.TRANSPARENT, 0));
         item.setBackground(background);
 
         TextView glyph = text(icon, 16, active ? accent : muted, true);
         glyph.setGravity(Gravity.CENTER);
-        pad(glyph, 14, 3);
-        if (active) glyph.setBackground(shape(selected, 12, Color.TRANSPARENT, 0));
         item.addView(glyph, size(-2, -2));
-        gap(item, 3);
-        TextView caption = text(title, 11, active ? accent : muted, active);
+        gap(item, 2);
+        TextView caption = text(title, 10.5f, active ? accent : muted, active);
         caption.setSingleLine(true);
         caption.setGravity(Gravity.CENTER);
         item.addView(caption, size(-2, -2));
@@ -225,10 +254,10 @@ final class Ui {
 
     StateListDrawable rowSelector() {
         StateListDrawable selector = new StateListDrawable();
-        selector.addState(new int[]{android.R.attr.state_pressed}, shape(focusOverlay, 14, accent, 2));
-        selector.addState(new int[]{android.R.attr.state_focused}, shape(focusOverlay, 14, accent, 2));
-        selector.addState(new int[]{android.R.attr.state_selected}, shape(focusOverlay, 14, accent, 2));
-        selector.addState(new int[]{}, shape(Color.TRANSPARENT, 14, Color.TRANSPARENT, 0));
+        selector.addState(new int[]{android.R.attr.state_pressed}, shape(focusOverlay, 16, accent, 2));
+        selector.addState(new int[]{android.R.attr.state_focused}, shape(focusOverlay, 16, accent, 2));
+        selector.addState(new int[]{android.R.attr.state_selected}, shape(focusOverlay, 16, accent, 2));
+        selector.addState(new int[]{}, shape(Color.TRANSPARENT, 16, Color.TRANSPARENT, 0));
         return selector;
     }
 
@@ -244,12 +273,12 @@ final class Ui {
         return drawable;
     }
 
-    GradientDrawable card(int radius) {
-        return shape(surface, radius, outline, 1);
+    Drawable card(int radius) {
+        return liquidGlass(radius, false);
     }
 
-    GradientDrawable glass(int radius) {
-        return card(radius);
+    Drawable glass(int radius) {
+        return liquidGlass(radius, true);
     }
 
     GradientDrawable gradient(int[] colors, int radius, int rim) {
