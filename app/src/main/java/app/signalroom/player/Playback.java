@@ -215,6 +215,8 @@ final class Playback {
         activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         header.setVisibility(View.VISIBLE);
         castPanel.setVisibility(View.VISIBLE);
+        LiquidMotion.glassIn(castPanel, 0);
+        LiquidMotion.sweep(castPanel, 240);
         updateCastPanel();
     }
 
@@ -293,7 +295,10 @@ final class Playback {
         loading = new ProgressBar(activity);
         root.addView(loading, new FrameLayout.LayoutParams(ui.dp(42), ui.dp(42), Gravity.CENTER));
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility -> {
-            if (header != null && !casting()) header.setVisibility(visibility);
+            if (header != null && !casting()) {
+                header.setVisibility(visibility);
+                if (visibility == View.VISIBLE) LiquidMotion.glassIn(header, 0);
+            }
         });
         activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }

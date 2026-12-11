@@ -15,8 +15,8 @@ android {
         applicationId 'app.signalroom.player'
         minSdk 24
         targetSdk 34
-        versionCode 17
-        versionName '0.4.0'
+        versionCode 18
+        versionName '0.4.1'
         buildConfigField "String", "PAIRING_SITE", groovy.json.JsonOutput.toJson(
                 providers.gradleProperty("signalroomPairingSite")
                         .getOrElse("https://samplay.samirche22.workers.dev"))

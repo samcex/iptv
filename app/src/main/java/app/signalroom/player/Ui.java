@@ -152,6 +152,7 @@ final class Ui {
                 {android.R.attr.state_focused}, {android.R.attr.state_selected}, {}},
                 new int[]{disabled, actionText, actionText, accent, actionText}));
         view.setOnClickListener(ignored -> action.run());
+        LiquidMotion.attachInteractive(view);
         return view;
     }
 
@@ -176,6 +177,7 @@ final class Ui {
                 {android.R.attr.state_selected}, {}},
                 new int[]{text, text, accent, text}));
         view.setOnClickListener(ignored -> action.run());
+        LiquidMotion.attachInteractive(view);
         return view;
     }
 
@@ -200,6 +202,7 @@ final class Ui {
                         0x30FFFFFF, 0x59FFFFFF, 0x1AFFFFFF));
         view.setBackground(background);
         view.setOnClickListener(ignored -> action.run());
+        LiquidMotion.attachInteractive(view);
         return view;
     }
 
@@ -225,6 +228,7 @@ final class Ui {
                     {android.R.attr.state_selected}, {}},
                     new int[]{text, text, accent, muted}));
             view.setOnClickListener(ignored -> action.run());
+            LiquidMotion.attachInteractive(view);
             return view;
         }
         LinearLayout item = column();
@@ -249,6 +253,7 @@ final class Ui {
         caption.setGravity(Gravity.CENTER);
         item.addView(caption, size(-2, -2));
         item.setOnClickListener(ignored -> action.run());
+        LiquidMotion.attachInteractive(item);
         return item;
     }
 

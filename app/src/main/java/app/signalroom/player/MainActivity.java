@@ -230,6 +230,7 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams dockLayout = ui.size(-1, -2);
             dockLayout.setMargins(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(10));
             shell.addView(dock, dockLayout);
+            LiquidMotion.sweep(dock, 160);
         }
     }
 
@@ -253,6 +254,8 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams stopLayout = ui.size(-2, -2);
         stopLayout.setMarginStart(ui.dp(6));
         banner.addView(ui.chip("Stop", false, cast::disconnect), stopLayout);
+        LiquidMotion.glassIn(banner, 0);
+        LiquidMotion.sweep(banner, 220);
         return banner;
     }
 
@@ -363,6 +366,8 @@ public final class MainActivity extends Activity {
         ui.gap(panel, 12);
         content.addView(panel, ui.size(-1, -2));
         ui.gap(content, 12);
+        LiquidMotion.glassIn(panel, 30);
+        LiquidMotion.sweep(panel, 220);
         return panel;
     }
 
@@ -449,6 +454,7 @@ public final class MainActivity extends Activity {
             heading.addView(source, ui.size(-2, -2));
         }
         content.addView(heading, ui.size(-1, -2));
+        LiquidMotion.glassIn(title, 0);
         ui.gap(content, wide ? 12 : 10);
         if (show == null) {
             if (wide) {
@@ -641,6 +647,7 @@ public final class MainActivity extends Activity {
         if (focusSearchResults || tv && (searchInput == null || !searchInput.hasFocus())) list.requestFocus();
         focusSearchResults = false;
         list.setSelection(selected);
+        LiquidMotion.glassIn(list, 20);
     }
 
     private void updateChannelPanel(CatalogIndex.Row item) {

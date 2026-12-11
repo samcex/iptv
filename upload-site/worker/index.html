@@ -32,12 +32,22 @@ body{
   font:400 15px/1.55 'Geist',system-ui,-apple-system,sans-serif;
   min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;
 }
+/* Liquid Glass animations (matching liquidglass.onemorethink.dev) */
+@keyframes glass-in{from{opacity:0;filter:blur(6px);transform:translateY(8px)}}
+@keyframes glass-letter{from{opacity:0;filter:blur(10px) brightness(0);transform:translateY(4px)}}
+@keyframes glass-sweep{0%{transform:translateX(-140%) skewX(-20deg);opacity:0}15%{opacity:.9}85%{opacity:.9}100%{transform:translateX(260%) skewX(-20deg);opacity:0}}
+@keyframes orb-drift{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(2%,3%,0) scale(1.06)}}
+
 .ambient{
   position:fixed;inset:0;pointer-events:none;z-index:0;
   background:
     radial-gradient(52rem 34rem at 18% 8%,var(--orb-a),transparent 65%),
     radial-gradient(46rem 32rem at 85% 24%,var(--orb-b),transparent 65%);
+  animation:orb-drift 14s ease-in-out infinite;
 }
+.glass-in{animation:glass-in .48s cubic-bezier(.23,1,.32,1) both;animation-delay:var(--d,0ms)}
+.glass-letter{display:inline-block;animation:glass-letter .44s cubic-bezier(.23,1,.32,1) both;animation-delay:calc(var(--c,0) * 16ms)}
+@media(prefers-reduced-motion:reduce){.ambient,.glass-in,.glass-letter,.glass::after{animation:none!important}}
 .band{position:relative;z-index:1;border-bottom:1px solid var(--rail)}
 .band:last-child{border-bottom:0}
 .frame{
@@ -65,8 +75,14 @@ body{
 }
 .glass::before{
   content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-  background:radial-gradient(24rem 14rem at var(--mx,30%) var(--my,0%),rgba(255,255,255,.16),transparent 60%);
+  background:radial-gradient(24rem 14rem at var(--mx,30%) var(--my,0%),rgba(255,255,255,.18),transparent 60%);
   opacity:.85;transition:opacity .25s ease;
+}
+.glass::after{
+  content:"";position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);
+  animation:glass-sweep 5.5s cubic-bezier(.23,1,.32,1) infinite;
+  animation-delay:var(--sweep-d,1.2s);
 }
 
 /* Header */
@@ -87,9 +103,11 @@ body{
 .pill{
   display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
   height:36px;padding:0 1rem;border-radius:999px;font:500 .85rem/1 'Geist',sans-serif;
-  text-decoration:none;color:var(--fg);cursor:pointer;transition:transform .16s ease,opacity .16s ease;
+  text-decoration:none;color:var(--fg);cursor:pointer;
+  transition:transform .28s cubic-bezier(.23,1,.32,1),opacity .18s ease,border-color .18s ease,box-shadow .22s ease;
 }
-.pill:active{transform:scale(.97)}
+.pill:hover{transform:translateY(-1px)}
+.pill:active{transform:scale(.95)}
 .pill.primary{
   background:var(--pill-primary-bg);color:var(--pill-primary-fg);border:1px solid transparent;
   box-shadow:0 8px 24px -8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.35);
@@ -220,17 +238,17 @@ html:not(.dark) .notice.error{color:#b91c1c}
     <i class="rivet br" aria-hidden="true"></i>
 
     <section class="pane">
-      <span class="eyebrow glass"><i></i>BUILT BY SAMCEX</span>
-      <h1>Send a playlist to your TV.</h1>
-      <p class="lead">Transfer an M3U link or Xtream Codes login from your phone or computer with end-to-end encryption.</p>
+      <span class="eyebrow glass glass-in" style="--d:40ms"><i></i>BUILT BY SAMCEX</span>
+      <h1 id="hero-title">Send a playlist to your TV.</h1>
+      <p class="lead glass-in" style="--d:160ms">Transfer an M3U link or Xtream Codes login from your phone or computer with end-to-end encryption.</p>
 
       <ol class="steps">
-        <li><span>01</span><div>On Android TV, open <strong>Add playlist → Upload from website</strong>.</div></li>
-        <li><span>02</span><div>Enter the <strong>MAC address</strong> and 8-character <strong>pairing code</strong>.</div></li>
-        <li><span>03</span><div>Send your playlist and confirm the import on your TV.</div></li>
+        <li class="glass-in" style="--d:220ms"><span>01</span><div>On Android TV, open <strong>Add playlist → Upload from website</strong>.</div></li>
+        <li class="glass-in" style="--d:280ms"><span>02</span><div>Enter the <strong>MAC address</strong> and 8-character <strong>pairing code</strong>.</div></li>
+        <li class="glass-in" style="--d:340ms"><span>03</span><div>Send your playlist and confirm the import on your TV.</div></li>
       </ol>
 
-      <div class="glass dl-card">
+      <div class="glass dl-card glass-in" style="--d:400ms;--sweep-d:2.4s">
         <h3>Get SamPlay for Android &amp; Android TV</h3>
         <p>One lightweight APK for Android 7.0+ phones, tablets, and Android TV with Google Cast, DLNA, and AirPlay.</p>
         <div class="dl-row">
@@ -241,7 +259,7 @@ html:not(.dark) .notice.error{color:#b91c1c}
     </section>
 
     <section class="pane pane-right">
-      <div class="glass form-card" id="card">
+      <div class="glass form-card glass-in" id="card" style="--d:180ms;--sweep-d:0.9s">
         <div class="form-head">
           <h2>Playlist details</h2>
           <span class="badge-mono">RSA-OAEP · AES-GCM</span>
@@ -299,6 +317,27 @@ try {
   if (saved === 'light') applyTheme(false);
 } catch {}
 themeBtn.addEventListener('click', () => applyTheme(!html.classList.contains('dark')));
+
+// Letter-by-letter Liquid Glass blur reveal on hero heading
+const hero = byId('hero-title');
+if (hero && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  const text = hero.textContent;
+  hero.textContent = '';
+  let idx = 0;
+  for (const word of text.split(' ')) {
+    const wrap = document.createElement('span');
+    wrap.style.whiteSpace = 'nowrap';
+    for (const ch of word) {
+      const span = document.createElement('span');
+      span.className = 'glass-letter';
+      span.style.setProperty('--c', idx++);
+      span.textContent = ch;
+      wrap.appendChild(span);
+    }
+    hero.appendChild(wrap);
+    hero.appendChild(document.createTextNode(' '));
+  }
+}
 
 // Interactive Liquid Glass specular highlight tracking
 document.querySelectorAll('.glass').forEach((el) => {
